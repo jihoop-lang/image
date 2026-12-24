@@ -2,4 +2,4 @@ package "image" {
     version "0.1.0"
     entry "mod.jhp"
 }
-dep compress git "https://github.com/jihoop-lang/compress.git" branch "main"
+dep compress git "https://github.com/jihoop-lang/compress.git" tag "v0.1.0"

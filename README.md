@@ -1,4 +1,4 @@
-# image
+# image 0.1.0
 
 [한국어](README.ko.md) · [Public API](mod.jhp) · [Example](examples/info.jhp) · [Test plan](tests/decoders.jtest)
 
@@ -6,26 +6,17 @@ Read image files into RGBA8 pixels in Jihoop. The only package dependency
 is [compress](https://github.com/jihoop-lang/compress), also written in
 Jihoop. Decoding works without a window, GPU or system image codecs.
 
-## Run
+## Add to a project
 
-With sibling checkouts of image and compress, run from the workspace root.
+Run this command in the directory containing `jihoop.jihoop` to fetch image
+0.1.0 and its dependency compress 0.1.0. Commit the manifest and lock file
+together.
 
 ```sh
-export PATH="$PWD/jbuild/out:$PWD/jihoop/out:$PATH"
-(cd image && jihoop fetch --local compress ../compress)
-jbuild -C image build
-image/out/info image/tests/data/rgba.png
+jihoop add image git https://github.com/jihoop-lang/image.git tag v0.1.0
 ```
 
-The example prints the width and height. For a new project with local
-checkouts, add these dependencies in order to `jihoop.jihoop`. Run
-`jihoop update compress --local ../compress` from the project directory
-to select the local main branch. Keep the generated lock file.
-
-```text
-dep compress git "https://github.com/jihoop-lang/compress.git" branch "main"
-dep image path "../image"
-```
+## Read an image
 
 ```jihoop
 import image
@@ -79,6 +70,17 @@ or gamma correction. JPEG rounding and chroma interpolation can differ
 slightly between decoders. Lossy WebP, animated WebP and AVIF are unsupported.
 
 ## Check a change
+
+From the image checkout, build the example that prints the width and
+height. To fetch the dependency from a sibling checkout, use
+`jihoop fetch --local compress ../compress`.
+
+```sh
+jihoop fetch
+jbuild build
+out/info tests/data/rgba.png
+```
+
 
 Use `jbuild -C image test --list` and `jbuild -C image test --show codecs/scans`.
 Run `jbuild -C image test decoder/prefixes codecs/png codecs/scans` for

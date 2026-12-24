@@ -1,4 +1,4 @@
-# image
+# image 0.1.0
 
 [English](README.md) · [공개 API](mod.jhp) · [예제](examples/info.jhp) · [테스트 계획](tests/decoders.jtest)
 
@@ -6,26 +6,16 @@ Jihoop으로 이미지 파일을 RGBA8 픽셀로 읽습니다. 의존 패키지�
 [compress](https://github.com/jihoop-lang/compress) 하나입니다.
 창이나 GPU, 시스템 이미지 코덱 없이 동작합니다.
 
-## 실행
+## 프로젝트에 추가하기
 
-image와 compress가 같은 작업 공간에 있으면 루트에서 다음과 같이 실행하세요.
+`jihoop.jihoop`이 있는 디렉터리에서 다음 명령을 실행하세요. image 0.1.0과
+compress 0.1.0을 함께 가져옵니다. 매니페스트와 잠금 파일을 함께 커밋하세요.
 
 ```sh
-export PATH="$PWD/jbuild/out:$PWD/jihoop/out:$PATH"
-(cd image && jihoop fetch --local compress ../compress)
-jbuild -C image build
-image/out/info image/tests/data/rgba.png
+jihoop add image git https://github.com/jihoop-lang/image.git tag v0.1.0
 ```
 
-예제는 이미지의 너비와 높이를 출력합니다. 이웃 프로젝트에서 로컬 소스를
-사용하려면 `jihoop.jihoop`에 아래 의존성을 순서대로 추가하세요. 프로젝트
-디렉터리에서 `jihoop update compress --local ../compress`로 로컬 main 브랜치를
-선택하고 생성된 잠금 파일을 보관하세요.
-
-```text
-dep compress git "https://github.com/jihoop-lang/compress.git" branch "main"
-dep image path "../image"
-```
+## 이미지 읽기
 
 ```jihoop
 import image
@@ -79,6 +69,16 @@ GIF 프레임 처리 방식과 Netscape 반복 횟수, 무한 반복을 지원�
 있습니다. 손실 WebP와 애니메이션 WebP, AVIF는 지원하지 않습니다.
 
 ## 변경 사항 확인
+
+저장소에서 너비와 높이를 출력하는 예제를 빌드하세요. 이웃 저장소에서
+의존성을 가져오려면 `jihoop fetch --local compress ../compress`를 사용하세요.
+
+```sh
+jihoop fetch
+jbuild build
+out/info tests/data/rgba.png
+```
+
 
 `jbuild -C image test --list`와 `jbuild -C image test --show codecs/scans`로
 테스트를 살펴보세요. `jbuild -C image test decoder/prefixes codecs/png codecs/scans`로
