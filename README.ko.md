@@ -1,4 +1,4 @@
-# image 0.1.0
+# image 0.2.0
 
 [English](README.md) · [공개 API](mod.jhp) · [예제](examples/info.jhp) · [테스트 계획](tests/decoders.jtest)
 
@@ -8,11 +8,11 @@ Jihoop으로 이미지 파일을 RGBA8 픽셀로 읽습니다. 의존 패키지�
 
 ## 프로젝트에 추가하기
 
-`jihoop.jihoop`이 있는 디렉터리에서 다음 명령을 실행하세요. image 0.1.0과
+`jihoop.jihoop`이 있는 디렉터리에서 다음 명령을 실행하세요. image 0.2.0과
 compress 0.1.0을 함께 가져옵니다. 매니페스트와 잠금 파일을 함께 커밋하세요.
 
 ```sh
-jihoop add image git https://github.com/jihoop-lang/image.git tag v0.1.0
+jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.0
 ```
 
 ## 이미지 읽기
@@ -38,7 +38,7 @@ fn main(argc: i64, argv: **u8) -> i64 {
 `b.width * b.height * 4`바이트가 빈틈없이 들어 있습니다. RGB 값에 알파를
 미리 곱하지 않습니다. 사용한 뒤 `image.free(b)`를 한 번 호출하세요.
 
-main 브랜치에서 `image.decode_limited(data, bytes, max_pixels)`로 디코딩할
+`image.decode_limited(data, bytes, max_pixels)`로 디코딩할
 픽셀 수를 제한할 수 있습니다. 래스터를 할당하거나 이미지 데이터를 풀기 전에
 검사합니다. 예를 들어 640 × 480 이미지는 307,200픽셀 이상을 허용해야
 읽을 수 있습니다. 입력 크기와 가로·세로 제한도 그대로 적용됩니다.
@@ -57,7 +57,7 @@ main 브랜치에서 `image.decode_limited(data, bytes, max_pixels)`로 디코�
 GIF 프레임 처리 방식과 Netscape 반복 횟수, 무한 반복을 지원합니다. 프레임은
 최대 65,536개이며 정지 이미지에는 다음 프레임이 없습니다.
 
-main 브랜치에서 메모리 버퍼를 재생할 때는
+메모리 버퍼를 재생할 때는
 `image.open_bytes(data, bytes, max_pixels)`를 사용하세요. GIF는 논리 화면의
 픽셀 수로 검사합니다. `image.MAX_PIXELS`를 지정하면 `open`과 같은 한도를
 적용합니다. 두 메모리 API 모두 실패하면 null을 반환하며 호출 직후 원본을
