@@ -1,0 +1,179 @@
+// Lossless WebP prefix groups and spatial backward references.
+import compress.prefix { Reader, take, Tree, build, symbol }
+import std.arena as mem
+import std.bytes { copy_bytes }
+
+struct Group { codes: [5]Tree }
+
+fn code(r: *Reader, t: *Tree) -> i64 {
+    // VP8L consumes no bits for a singleton alphabet.
+    if t.depth == 1 && t.count[1] == 1 { return t.symbols[0] as i64 }
+    let value = symbol(r, t)
+    if value < 0 { r.failed = true; return 0 }
+    value
+}
+
+fn lengths(r: *Reader, dst: *u8, n: i64) -> bool {
+    if take(r, 1) == 1 {
+        let pair = take(r, 1)
+        let first = take(r, 1 + 7*take(r, 1))
+        if first >= n { return false }
+        dst[first] = 1
+        if pair != 0 {
+            let second = take(r, 8)
+            if second >= n { return false }
+            dst[second] = 1
+        }
+        return !r.failed
+    }
+    var order: [19]u8 = [17,18,0,1,2,3,4,5,16,6,7,8,9,10,11,12,13,14,15]
+    var sizes = zeroed([19]u8)
+    var storage = zeroed([19]u16)
+    var t = zeroed(Tree)
+    let count = 4+take(r, 4)
+    var i = 0
+    while i < count { sizes[order[i] as i64] = take(r, 3) as u8; i += 1 }
+    if !build(&t, &sizes[0], 19, &storage[0]) || t.depth == 0 { return false }
+    var limit = n
+    if take(r, 1) != 0 { limit = 2 + take(r, 2 + 2*take(r, 3)) }
+    if limit > n { return false }
+    var previous = 8
+    i = 0
+    while i < n && limit > 0 {
+        limit -= 1
+        var v = code(r, &t)
+        var run = 1
+        if v == 16 { v = previous; run = 3 + take(r, 2) }
+        else if v >= 17 {
+            run = if v == 17 { 3 + take(r, 3) } else { 11 + take(r, 7) }
+            v = 0
+        } else if v != 0 { previous = v }
+        if run > n-i || r.failed { return false }
+        while run > 0 { dst[i] = v as u8; i += 1; run -= 1 }
+    }
+    !r.failed
+}
+
+fn group(r: *Reader, a: *mem.Arena, g: *Group, cache: i64) -> bool {
+    var i = 0
+    while i < 5 {
+        let n = if i == 0 { 280+cache } else if i == 4 { 40 } else { 256 }
+        var sizes = zeroed([2328]u8)
+        if !lengths(r, &sizes[0], n) ||
+           !build(&g.codes[i], &sizes[0], n, mem.alloc_array(u16, a, n)) ||
+           g.codes[i].depth == 0 { return false }
+        i += 1
+    }
+    true
+}
+
+fn integer(r: *Reader, prefix: i64) -> i64 {
+    if prefix < 4 { return prefix+1 }
+    let bits = (prefix>>1)-1
+    1 + ((2 + (prefix&1)) << bits) + take(r, bits)
+}
+
+// The first 120 distance codes address offsets in a two-dimensional
+// neighborhood (WebP lossless specification, section 5.2.2).
+fn distance(v: i64, w: i64) -> i64 {
+    if v > 120 { return v-120 }
+    var dx: [120]i64 = [
+        0,1,1,-1,0,2,1,-1,2,-2,2,-2,0,3,1,-1,3,-3,2,-2,
+        3,-3,0,4,1,-1,4,-4,3,-3,2,-2,4,-4,0,3,-3,4,-4,5,
+        1,-1,5,-5,2,-2,5,-5,4,-4,3,-3,5,-5,0,6,1,-1,6,-6,
+        2,-2,6,-6,4,-4,5,-5,3,-3,6,-6,0,7,1,-1,5,-5,7,-7,
+        4,-4,6,-6,2,-2,7,-7,3,-3,7,-7,5,-5,6,-6,8,4,-4,7,
+        -7,8,8,6,-6,8,5,-5,7,-7,8,6,-6,7,-7,8,7,-7,8,8
+    ]
+    var dy: [120]i64 = [
+        1,0,1,1,2,0,2,2,1,1,2,2,3,0,3,3,1,1,3,3,
+        2,2,4,0,4,4,1,1,3,3,4,4,2,2,5,4,4,3,3,0,
+        5,5,1,1,5,5,2,2,4,4,5,5,3,3,6,0,6,6,1,1,
+        6,6,2,2,5,5,4,4,6,6,3,3,7,0,7,7,5,5,1,1,
+        6,6,4,4,7,7,2,2,7,7,3,3,6,6,5,5,0,7,7,4,
+        4,1,2,6,6,3,7,7,5,5,4,7,7,6,6,5,7,7,6,7
+    ]
+    let d = dy[v-1]*w + dx[v-1]
+    if d < 1 { 1 } else { d }
+}
+
+fn index(p: *u8) -> i64 { (p[0] as i64 << 8) | p[1] as i64 }
+
+pub fn stream(r: *Reader, a: *mem.Arena, w: i64, h: i64, main_image: bool) -> *u8 {
+    var bits = 0
+    var slots = 0
+    if take(r, 1) != 0 {
+        bits = take(r, 4)
+        if bits == 0 || bits > 11 { return null }
+        slots = 1 << bits
+    }
+    let cache = mem.alloc(a, slots*4)
+    var grid: *u8 = null
+    var shift = 0
+    var stride = 0
+    var count = 1
+    if main_image && take(r, 1) != 0 {
+        shift = 2 + take(r, 3)
+        stride = (w + (1<<shift)-1) >> shift
+        let rows = (h + (1<<shift)-1) >> shift
+        grid = stream(r, a, stride, rows, false)
+        if grid == null { return null }
+        var i = 0
+        while i < stride*rows {
+            let id = index(grid+4*i)
+            if id >= count { count = id+1 }
+            i += 1
+        }
+    }
+    if count > 4096 { return null }
+    let groups = mem.alloc_array(Group, a, count)
+    var i = 0
+    while i < count {
+        if !group(r, a, &groups[i], slots) { return null }
+        i += 1
+    }
+    let out = mem.alloc(a, w*h*4)
+    var pos = 0
+    while pos < w*h {
+        var id = 0
+        if grid != null {
+            let cell = ((pos/w) >> shift)*stride + ((pos%w) >> shift)
+            id = index(grid + 4*cell)
+        }
+        let g = &groups[id]
+        let v = code(r, &g.codes[0])
+        let dst = out+4*pos
+        var run = 1
+        if v < 256 {
+            dst[1] = v as u8
+            dst[0] = code(r, &g.codes[1]) as u8
+            dst[2] = code(r, &g.codes[2]) as u8
+            dst[3] = code(r, &g.codes[3]) as u8
+        } else if v < 280 {
+            run = integer(r, v-256)
+            let back = distance(integer(r, code(r, &g.codes[4])), w)
+            if back > pos || run > w*h-pos { return null }
+            i = 0
+            while i < run {
+                copy_bytes(dst+4*i, out+4*(pos-back+i), 4)
+                i += 1
+            }
+        } else {
+            if v-280 >= slots { return null }
+            copy_bytes(dst, cache+4*(v-280), 4)
+        }
+        if r.failed { return null }
+        if slots != 0 {
+            i = 0
+            while i < run {
+                let p = dst + 4*i
+                let argb = (p[3] as i64 << 24) | (p[0] as i64 << 16) | (p[1] as i64 << 8) | p[2] as i64
+                let key = ((argb * 0x1e35a7bd) & 0xffffffff) >> (32-bits)
+                copy_bytes(cache+4*key, p, 4)
+                i += 1
+            }
+        }
+        pos += run
+    }
+    out
+}

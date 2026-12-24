@@ -1,0 +1,103 @@
+import std.arena as mem
+import std.bytes { equal_bytes }
+import "../bitmap.jhp" { Bitmap, dimensions, be16 }
+import "entropy.jhp" { Frame, huffman, scan }
+import "render.jhp" { render }
+
+fn frame(f: *Frame, a: *mem.Arena, p: *u8, n: i64) -> bool {
+    if f.count != 0 || n < 6 || p[0] != 8 { return false }
+    f.height = be16(p+1)
+    f.width = be16(p+3)
+    f.count = p[5] as i64
+    if !dimensions(f.width, f.height) || n != 6+3*f.count ||
+       (f.count != 1 && f.count != 3 && f.count != 4) { return false }
+    var i = 0
+    var blocks = 0
+    while i < f.count {
+        let c = &f.planes[i]
+        c.id = p[6+3*i] as i64
+        c.h = p[7+3*i] as i64 >> 4
+        c.v = p[7+3*i] as i64 & 15
+        c.table = p[8+3*i] as i64
+        if c.h < 1 || c.h > 4 || c.v < 1 || c.v > 4 || c.table > 3 { return false }
+        var j = 0
+        while j < i { if c.id == f.planes[j].id { return false }; j += 1 }
+        if f.count == 1 { c.h = 1; c.v = 1 }
+        if c.h > f.h { f.h = c.h }
+        if c.v > f.v { f.v = c.v }
+        blocks += c.h*c.v
+        i += 1
+    }
+    if blocks > 10 { return false }
+    f.cols = (f.width + 8*f.h - 1)/(8*f.h)
+    f.rows = (f.height + 8*f.v - 1)/(8*f.v)
+    i = 0
+    while i < f.count {
+        let c = &f.planes[i]
+        c.width = (f.width*c.h + f.h-1)/f.h
+        c.height = (f.height*c.v + f.v-1)/f.v
+        c.stride = f.cols*c.h
+        c.blocks = mem.alloc_array(i16, a, c.stride*f.rows*c.v*64)
+        i += 1
+    }
+    true
+}
+
+fn quantization(f: *Frame, a: *mem.Arena, p: *u8, n: i64) -> bool {
+    var at = 0
+    while at < n {
+        let id = p[at] as i64
+        let step = 1 + (id >> 4)
+        at += 1
+        if (id & 15) > 3 || step > 2 || n-at < 64*step { return false }
+        let t = mem.alloc_array(u16, a, 64)
+        var k = 0
+        while k < 64 {
+            let v = if step == 1 { p[at] as i64 } else { be16(p+at) }
+            if v == 0 { return false }
+            t[k] = v as u16
+            at += step
+            k += 1
+        }
+        f.tables[id & 3] = t
+    }
+    n > 0
+}
+
+pub fn jpeg(b: *Bitmap, a: *mem.Arena, data: *u8, size: i64) -> bool {
+    var f = zeroed(Frame)
+    f.adobe = -1
+    var at = 2
+    while at < size {
+        if data[at] != 255 { return false }
+        while at < size && data[at] == 255 { at += 1 }
+        if at == size { return false }
+        let marker = data[at] as i64
+        at += 1
+        if marker == 217 { return render(&f, b, a) }
+        if size-at < 2 { return false }
+        let n = be16(data+at) - 2
+        at += 2
+        if n < 0 || n > size-at { return false }
+        let p = data + at
+        at += n
+        if marker >= 192 && marker <= 194 {
+            if !frame(&f, a, p, n) { return false }
+            f.progressive = marker == 194
+        } else if marker == 196 {
+            if !huffman(&f, p, n) { return false }
+        } else if marker == 219 {
+            if !quantization(&f, a, p, n) { return false }
+        } else if marker == 221 {
+            if n != 2 { return false }
+            f.interval = be16(p)
+        } else if marker == 218 {
+            let used = scan(&f, p, n, data+at, size-at)
+            if used < 0 { return false }
+            at += used
+        } else if marker >= 224 && marker <= 239 {
+            if marker == 238 && n >= 12 && equal_bytes(p, "Adobe", 5) { f.adobe = p[11] as i64 }
+        } else if marker != 254 { return false }
+    }
+    false
+}

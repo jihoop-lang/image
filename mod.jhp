@@ -1,0 +1,46 @@
+import std.arena as mem
+import std.bytes { equal_bytes }
+import std.file
+pub import "src/bitmap.jhp" { Bitmap }
+import "src/png.jhp" { png }
+import "src/webp/mod.jhp" { webp }
+import "src/gif.jhp" { gif }
+import "src/bmp.jhp" { bmp }
+import "src/qoi.jhp" { qoi }
+import "src/jpeg/mod.jhp" { jpeg }
+
+const FILE_LIMIT = 67108864
+
+pub fn free(b: *Bitmap) {
+    if b != null { mem.release(b.arena) }
+}
+
+fn read_pixels(b: *Bitmap, a: *mem.Arena, data: *u8, bytes: i64) -> bool {
+    if equal_bytes(data, "\x89PNG\r\n\x1a\n", 8) { return png(b, a, data, bytes) }
+    if equal_bytes(data, "RIFF", 4) { return webp(b, a, data, bytes) }
+    if equal_bytes(data, "GIF87a", 6) || equal_bytes(data, "GIF89a", 6) { return gif(b, a, data, bytes) }
+    if equal_bytes(data, "BM", 2) { return bmp(b, data, bytes) }
+    if equal_bytes(data, "qoif", 4) { return qoi(b, data, bytes) }
+    if data[0] == 255 && data[1] == 216 { return jpeg(b, a, data, bytes) }
+    false
+}
+
+pub fn decode(data: *u8, bytes: i64) -> *Bitmap {
+    if data == null || bytes < 8 || bytes > FILE_LIMIT { return null }
+    let owner = mem.arena()
+    let b = mem.alloc_one(Bitmap, owner)
+    b.arena = owner
+    let scratch = mem.arena()
+    let ok = read_pixels(b, scratch, data, bytes)
+    mem.release(scratch)
+    if !ok { free(b); return null }
+    b
+}
+
+pub fn load(path: *u8) -> *Bitmap {
+    let a = mem.arena()
+    let input = file.read(a, path, FILE_LIMIT)
+    let b = if input == null { null } else { decode(input.data, input.len) }
+    mem.release(a)
+    b
+}

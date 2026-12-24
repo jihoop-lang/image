@@ -1,0 +1,151 @@
+import std.arena as mem
+import "../bitmap.jhp" { Bitmap, allocate }
+import "entropy.jhp" { Frame, Plane }
+
+fn clamp(v: i64) -> u8 {
+    if v < 0 { return 0 }
+    if v > 255 { return 255 }
+    v as u8
+}
+
+// Separable inverse DCT. Basis[x,u] = 8192 * C(u) * cos((2x+1)u*pi/16).
+// The two factors of 8192 and the 1/4 normalization give a 28-bit shift.
+fn transform(c: *Plane, block: *i16, dst: *u8) {
+    var basis: [64]i64 = [
+        5793, 8035, 7568, 6811, 5793, 4551, 3135, 1598,
+        5793, 6811, 3135, -1598, -5793, -8035, -7568, -4551,
+        5793, 4551, -3135, -8035, -5793, 1598, 7568, 6811,
+        5793, 1598, -7568, -4551, 5793, 6811, -3135, -8035,
+        5793, -1598, -7568, 4551, 5793, -6811, -3135, 8035,
+        5793, -4551, -3135, 8035, -5793, -1598, 7568, -6811,
+        5793, -6811, 3135, 1598, -5793, 8035, -7568, 4551,
+        5793, -8035, 7568, -6811, 5793, -4551, 3135, -1598
+    ]
+    var order: [64]u8 = [
+        0,1,8,16,9,2,3,10,17,24,32,25,18,11,4,5,
+        12,19,26,33,40,48,41,34,27,20,13,6,7,14,21,28,
+        35,42,49,56,57,50,43,36,29,22,15,23,30,37,44,51,
+        58,59,52,45,38,31,39,46,53,60,61,54,47,55,62,63
+    ]
+    var values = zeroed([64]i64)
+    var tmp = zeroed([64]i64)
+    var k = 0
+    while k < 64 {
+        values[order[k] as i64] = block[k] as i64 * c.quant[k] as i64
+        k += 1
+    }
+    var y = 0
+    while y < 8 {
+        var x = 0
+        while x < 8 {
+            var sum = 0
+            k = 0
+            while k < 8 {
+                sum += values[y*8+k] * basis[x*8+k]
+                k += 1
+            }
+            tmp[y*8+x] = sum
+            x += 1
+        }
+        y += 1
+    }
+    y = 0
+    while y < 8 {
+        var x = 0
+        while x < 8 {
+            var sum = 0
+            k = 0
+            while k < 8 {
+                sum += tmp[k*8+x] * basis[y*8+k]
+                k += 1
+            }
+            dst[y*c.stride*8+x] = clamp(128 + ((sum + (1 << 27)) >> 28))
+            x += 1
+        }
+        y += 1
+    }
+}
+
+fn sample(f: *Frame, c: *Plane, x: i64, y: i64) -> i64 {
+    let stride = c.stride*8
+    if c.h == f.h && c.v == f.v { return c.samples[y*stride+x] as i64 }
+    // Interpolate from the centers of subsampled chroma pixels.
+    let dx = 2*f.h
+    let dy = 2*f.v
+    var u = (2*x+1)*c.h - f.h
+    var v = (2*y+1)*c.v - f.v
+    if u < 0 { u = 0 }
+    if v < 0 { v = 0 }
+    let sx = u/dx
+    let sy = v/dy
+    let right = if sx+1 < c.width { 1 } else { 0 }
+    let down = if sy+1 < c.height { stride } else { 0 }
+    let p = c.samples + sy*stride + sx
+    let wx = u % dx
+    let wy = v % dy
+    let top = p[0] as i64*(dx-wx) + p[right] as i64*wx
+    let bottom = p[down] as i64*(dx-wx) + p[down+right] as i64*wx
+    (top*(dy-wy) + bottom*wy + dx*dy/2) / (dx*dy)
+}
+
+pub fn render(f: *Frame, b: *Bitmap, a: *mem.Arena) -> bool {
+    if f.count == 0 { return false }
+    var i = 0
+    while i < f.count {
+        let c = &f.planes[i]
+        if c.stages[0] == 0 { return false }
+        c.samples = mem.alloc(a, c.stride*64*((c.height+7)/8))
+        var y = 0
+        while y < c.height {
+            var x = 0
+            while x < c.width {
+                transform(c, c.blocks + (y/8*c.stride + x/8)*64, c.samples + y*c.stride*8 + x)
+                x += 8
+            }
+            y += 8
+        }
+        i += 1
+    }
+    if !allocate(b, f.width, f.height) { return false }
+    let rgb = f.adobe == 0 || (f.planes[0].id == 82 && f.planes[1].id == 71 && f.planes[2].id == 66)
+    var y = 0
+    while y < f.height {
+        var x = 0
+        while x < f.width {
+            let p = b.pixels + (y*f.width+x)*4
+            let l = sample(f, &f.planes[0], x, y)
+            p[3] = 255
+            if f.count == 1 {
+                p[0] = l as u8
+                p[1] = l as u8
+                p[2] = l as u8
+            } else {
+                let u = sample(f, &f.planes[1], x, y)
+                let v = sample(f, &f.planes[2], x, y)
+                if rgb || (f.count == 4 && f.adobe != 2) {
+                    p[0] = l as u8
+                    p[1] = u as u8
+                    p[2] = v as u8
+                } else {
+                    p[0] = clamp(l + ((91881*(v-128)+32768) >> 16))
+                    p[1] = clamp(l - ((22554*(u-128)+46802*(v-128)+32767) >> 16))
+                    p[2] = clamp(l + ((116130*(u-128)+32768) >> 16))
+                }
+                if f.count == 4 {
+                    var black = sample(f, &f.planes[3], x, y)
+                    if f.adobe < 0 { black = 255-black }
+                    var j = 0
+                    while j < 3 {
+                        var ink = p[j] as i64
+                        if f.adobe != 0 { ink = 255-ink }
+                        p[j] = ((ink*black+127)/255) as u8
+                        j += 1
+                    }
+                }
+            }
+            x += 1
+        }
+        y += 1
+    }
+    true
+}

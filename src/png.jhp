@@ -1,0 +1,177 @@
+import std.arena as mem
+import std.bytes { copy_bytes, equal_bytes }
+import compress
+import "bitmap.jhp" { Bitmap, dimensions, allocate, be16, be32 }
+
+struct Header {
+    width: i64, height: i64, depth: i64, kind: i64, channels: i64
+    interlaced: bool, palette: *u8, colors: i64, alpha: *u8, transparent: i64
+}
+
+fn header(h: *Header, p: *u8) -> bool {
+    h.width = be32(p)
+    h.height = be32(p + 4)
+    h.depth = p[8] as i64
+    h.kind = p[9] as i64
+    if !dimensions(h.width, h.height) || p[10] != 0 || p[11] != 0 || p[12] > 1 { return false }
+    h.interlaced = p[12] != 0
+    let k = h.kind
+    if k > 6 || k == 1 || k == 5 { return false }
+    h.channels = if k == 3 { 1 } else { 1 + (k & 2) + (k >> 2) }
+    let d = h.depth
+    d == 8 || (d == 16 && k != 3) || ((k == 0 || k == 3) && (d == 1 || d == 2 || d == 4))
+}
+
+fn abs(v: i64) -> i64 { if v < 0 { -v } else { v } }
+
+fn paeth(a: i64, b: i64, c: i64) -> i64 {
+    let da = abs(b-c)
+    let db = abs(a-c)
+    let dc = abs(a+b-2*c)
+    if da <= db && da <= dc { return a }
+    if db <= dc { b } else { c }
+}
+
+fn unfilter(row: *u8, prev: *u8, size: i64, step: i64, mode: i64) -> bool {
+    if mode == 0 { return true }
+    if mode > 4 { return false }
+    var i = 0
+    while i < size {
+        let a = if i >= step { row[i-step] as i64 } else { 0 }
+        let b = if prev != null { prev[i] as i64 } else { 0 }
+        var add = a
+        if mode == 2 { add = b }
+        if mode == 3 { add = (a+b) >> 1 }
+        if mode == 4 {
+            let c = if prev != null && i >= step { prev[i-step] as i64 } else { 0 }
+            add = paeth(a, b, c)
+        }
+        row[i] = (row[i] as i64 + add) as u8
+        i += 1
+    }
+    true
+}
+
+fn pixel(h: *Header, row: *u8, x: i64, dst: *u8) -> bool {
+    let d = h.depth
+    let k = h.kind
+    if d == 8 && k == 6 {
+        dst[0] = row[4*x]
+        dst[1] = row[4*x+1]
+        dst[2] = row[4*x+2]
+        dst[3] = row[4*x+3]
+        return true
+    }
+    let maxval = (1 << d) - 1
+    var s = zeroed([4]i64)
+    var i = 0
+    while i < h.channels {
+        let at = x * h.channels + i
+        if d == 16 { s[i] = be16(row + 2*at) }
+        else if d == 8 { s[i] = row[at] as i64 }
+        else { s[i] = (row[(at*d)>>3] as i64 >> (8 - d - ((at*d)&7))) & maxval }
+        i += 1
+    }
+    dst[3] = 255
+    if k == 3 {
+        let index = s[0]
+        if index >= h.colors { return false }
+        copy_bytes(dst, h.palette + index*3, 3)
+        if index < h.transparent { dst[3] = h.alpha[index] }
+        return true
+    }
+    let colors = if (k & 2) == 0 { 1 } else { 3 }
+    var clear = h.alpha != null
+    i = 0
+    while i < colors {
+        if clear && be16(h.alpha + 2*i) != s[i] { clear = false }
+        dst[i] = ((s[i]*255 + maxval/2)/maxval) as u8
+        i += 1
+    }
+    if colors == 1 { dst[1] = dst[0]; dst[2] = dst[0] }
+    if clear { dst[3] = 0 }
+    if k >= 4 { dst[3] = ((s[colors]*255 + maxval/2)/maxval) as u8 }
+    true
+}
+
+// Use the same pass geometry for the exact inflation bound and scattering
+// samples. Empty Adam7 passes have no filter bytes.
+fn passes(h: *Header, raw: *u8, dst: *u8) -> i64 {
+    var xs: [8]i64 = [0,4,0,2,0,1,0,0]
+    var ys: [8]i64 = [0,0,4,0,2,0,1,0]
+    var dx: [8]i64 = [8,8,4,4,2,2,1,1]
+    var dy: [8]i64 = [8,8,8,4,4,2,2,1]
+    let bits = h.channels * h.depth
+    var pass = if h.interlaced { 0 } else { 7 }
+    let end = if h.interlaced { 7 } else { 8 }
+    var at = 0
+    while pass < end {
+        let i = pass
+        pass += 1
+        if xs[i] >= h.width || ys[i] >= h.height { continue }
+        let w = (h.width - xs[i] + dx[i] - 1) / dx[i]
+        let stride = (w * bits + 7) / 8
+        var y = ys[i]
+        var prev: *u8 = null
+        while y < h.height {
+            if raw != null {
+                let row = raw + at + 1
+                if !unfilter(row, prev, stride, (bits + 7)/8, raw[at] as i64) { return -1 }
+                var x = 0
+                while x < w {
+                    if !pixel(h, row, x, dst + 4*(y*h.width + xs[i] + x*dx[i])) { return -1 }
+                    x += 1
+                }
+                prev = row
+            }
+            at += stride + 1
+            y += dy[i]
+        }
+    }
+    at
+}
+
+pub fn png(b: *Bitmap, a: *mem.Arena, data: *u8, size: i64) -> bool {
+    var h = zeroed(Header)
+    var at = 8
+    let stream = mem.alloc(a, size)
+    var n = 0
+    var started = false
+    var ended = false
+    while at <= size - 12 {
+        let len = be32(data + at)
+        if len > size - at - 12 { return false }
+        let tag = data + at + 4
+        let p = tag + 4
+        if compress.crc32(tag, len + 4) != be32(p + len) { return false }
+        if at == 8 {
+            if !equal_bytes(tag, "IHDR", 4) || len != 13 || !header(&h, p) { return false }
+        } else if equal_bytes(tag, "IDAT", 4) {
+            if ended || (h.kind == 3 && h.colors == 0) { return false }
+            started = true
+            copy_bytes(stream + n, p, len)
+            n += len
+        } else if equal_bytes(tag, "IEND", 4) {
+            if len != 0 || at + 12 != size || n == 0 { return false }
+            let need = passes(&h, null, null)
+            let raw = mem.alloc(a, need)
+            if compress.zlib(stream, n, raw, need) != need || !allocate(b, h.width, h.height) { return false }
+            return passes(&h, raw, b.pixels) == need
+        } else if equal_bytes(tag, "PLTE", 4) {
+            if started || h.palette != null || h.alpha != null || h.kind == 0 || h.kind == 4 ||
+               len < 3 || len > 768 || len % 3 != 0 || (h.kind == 3 && len/3 > (1 << h.depth)) { return false }
+            h.palette = p
+            h.colors = len/3
+        } else if equal_bytes(tag, "tRNS", 4) {
+            if started || h.alpha != null || h.kind >= 4 || (h.kind == 0 && len != 2) ||
+               (h.kind == 2 && len != 6) || (h.kind == 3 && (len == 0 || len > h.colors)) { return false }
+            h.alpha = p
+            h.transparent = len
+        } else {
+            if (tag[0] as i64 & 32) == 0 { return false }
+            if started { ended = true }
+        }
+        at += len + 12
+    }
+    false
+}

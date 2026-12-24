@@ -1,0 +1,22 @@
+group decoder "Image input validation" {
+    test prefixes "Reject every incomplete prefix of all six formats" {
+        native "tests/decoder.jhp" "prefixes" "-O3"
+    }
+    test invalid "Reject missing files, directories, short, oversized and unknown inputs" {
+        native "tests/decoder.jhp" "invalid" "-O0"
+    }
+}
+
+group codecs "Standalone image decoding" {
+    matrix "-O0" "-O3"
+    each { native "tests/decoder.jhp" "${source}" "${variant}" expect }
+    case png "Keep RGBA channels and reject incomplete or damaged PNG data" "png"
+    case jpeg "Decode progressive JPEG bytes into opaque RGBA and reject truncation" "jpeg"
+    case scans "Match baseline and progressive 4:2:0 JPEG with odd dimensions and restart markers" "scans"
+    case interlace "Unpack Adam7 palette rows and compare 16-bit transparency before scaling" "interlace"
+    case filters "Reverse all five PNG row filters across split IDATs and reject unknown filters" "filters"
+    case bmp "Respect row padding, orientation and pixel offsets" "bmp"
+    case qoi "Decode QOI deltas, cache references and runs within the output bound" "qoi"
+    case gif "Read the first GIF frame and deinterlace transparent rows" "gif"
+    case webp "Decode VP8L alpha, palette and spatial transforms" "webp"
+}

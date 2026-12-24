@@ -1,0 +1,8 @@
+program "out/info"
+
+build {
+    exec "mkdir" "-p" "out"
+    exec "${jihoop}" "build" "-O0" "--offline" "examples/info.jhp" "-o" "out/info"
+}
+
+include "tests/decoders.jtest"

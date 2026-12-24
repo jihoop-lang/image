@@ -1,0 +1,49 @@
+import std.bytes { copy_bytes, equal_bytes }
+import "bitmap.jhp" { Bitmap, allocate, be32 }
+
+pub fn qoi(b: *Bitmap, data: *u8, size: i64) -> bool {
+    let end = size-8
+    if end <= 14 || (data[12] != 3 && data[12] != 4) || data[13] > 1 ||
+       !equal_bytes(data+end, "\x00\x00\x00\x00\x00\x00\x00\x01", 8) { return false }
+    let w = be32(data+4)
+    let h = be32(data+8)
+    if w > 8192 || h > 8192 || w*h > (end-14)*62 || !allocate(b, w, h) { return false }
+    var table = zeroed([256]u8)
+    var rgba: [4]u8 = [0,0,0,255]
+    var pos = 0
+    var at = 14
+    while at < end {
+        let tag = data[at] as i64
+        at += 1
+        var run = 1
+        if tag >= 254 {
+            let n = tag-251
+            if end-at < n { return false }
+            copy_bytes(&rgba[0], data+at, n)
+            at += n
+        } else if tag < 64 {
+            copy_bytes(&rgba[0], &table[4*tag], 4)
+        } else if tag < 128 {
+            rgba[0] = (rgba[0] as i64 + ((tag>>4)&3) - 2) as u8
+            rgba[1] = (rgba[1] as i64 + ((tag>>2)&3) - 2) as u8
+            rgba[2] = (rgba[2] as i64 + (tag&3) - 2) as u8
+        } else if tag < 192 {
+            if at >= end { return false }
+            let diff = data[at] as i64
+            at += 1
+            let green = (tag&63)-32
+            rgba[0] = (rgba[0] as i64 + green + (diff>>4)-8) as u8
+            rgba[1] = (rgba[1] as i64 + green) as u8
+            rgba[2] = (rgba[2] as i64 + green + (diff&15)-8) as u8
+        } else { run = (tag&63)+1 }
+        if run > w*h-pos { return false }
+        let slot = (rgba[0] as i64*3 + rgba[1] as i64*5 + rgba[2] as i64*7 + rgba[3] as i64*11) & 63
+        copy_bytes(&table[4*slot], &rgba[0], 4)
+        while run > 0 {
+            copy_bytes(b.pixels + pos*4, &rgba[0], 4)
+            pos += 1
+            run -= 1
+        }
+    }
+    pos == w*h
+}

@@ -1,0 +1,164 @@
+// RIFF framing and inverse transforms for a single VP8L image.
+import std.arena as mem
+import std.bytes { equal_bytes, copy_bytes }
+import compress.prefix { Reader, take }
+import "../bitmap.jhp" { Bitmap, allocate, dimensions, le32 }
+import "codes.jhp" { stream }
+
+struct Transform {
+    kind: i64, width: i64, shift: i64, stride: i64, data: *u8, count: i64
+}
+
+fn abs(x: i64) -> i64 { if x < 0 { -x } else { x } }
+fn clamp(x: i64) -> i64 { if x < 0 { return 0 }; if x > 255 { return 255 }; x }
+
+fn predict(mode: i64, l: i64, t: i64, tl: i64, tr: i64, alpha: bool) -> i64 {
+    if mode == 0 { return if alpha { 255 } else { 0 } }
+    if mode == 1 { return l }
+    if mode == 2 { return t }
+    if mode == 3 { return tr }
+    if mode == 4 { return tl }
+    if mode == 5 { return ((l+tr)/2+t)/2 }
+    if mode == 6 { return (l+tl)/2 }
+    if mode == 7 { return (l+t)/2 }
+    if mode == 8 { return (tl+t)/2 }
+    if mode == 9 { return (t+tr)/2 }
+    if mode == 10 { return ((l+tl)/2+(t+tr)/2)/2 }
+    if mode == 12 { return clamp(l+t-tl) }
+    let avg = (l+t)/2
+    clamp(avg + (avg-tl)/2)
+}
+
+fn residual(dst: *u8, w: i64, x: i64, y: i64, kind: i64) -> bool {
+    var mode = kind
+    if mode > 13 { return false }
+    if y == 0 { mode = if x == 0 { 0 } else { 1 } }
+    else if x == 0 { mode = 2 }
+    let left = if x == 0 { dst } else { dst-4 }
+    let top = if y == 0 { dst } else { dst-4*w }
+    let tl = if x == 0 { top } else { top-4 }
+    let tr = if y == 0 { dst } else { top+4 }
+    var i = 0
+    if mode == 11 {
+        var score = 0
+        while i < 4 {
+            score += abs(top[i] as i64 - tl[i] as i64) - abs(left[i] as i64 - tl[i] as i64)
+            i += 1
+        }
+        mode = if score < 0 { 1 } else { 2 }
+    }
+    i = 0
+    while i < 4 {
+        let v = predict(mode, left[i] as i64, top[i] as i64, tl[i] as i64, tr[i] as i64, i == 3)
+        dst[i] = (dst[i] as i64 + v) as u8
+        i += 1
+    }
+    true
+}
+
+fn delta(a: u8, b: u8) -> i64 { (a as i8 as i64 * b as i8 as i64) >> 5 }
+
+fn inverse(t: *Transform, a: *mem.Arena, pixels: *u8, h: i64) -> *u8 {
+    let w = t.width
+    let out = if t.kind == 3 { mem.alloc(a, w*h*4) } else { pixels }
+    var y = 0
+    while y < h {
+        var x = 0
+        while x < w {
+            let dst = out + (y*w+x)*4
+            if t.kind == 3 {
+                let packed = pixels[4*(y*t.stride+(x>>t.shift))+1] as i64
+                let bits = 8 >> t.shift
+                let id = (packed >> ((x*bits)&7)) & ((1<<bits)-1)
+                if id < t.count { copy_bytes(dst, t.data+4*id, 4) }
+            } else if t.kind == 2 {
+                dst[0] = (dst[0] as i64 + dst[1] as i64) as u8
+                dst[2] = (dst[2] as i64 + dst[1] as i64) as u8
+            } else {
+                let meta = t.data + 4*((y>>t.shift)*t.stride + (x>>t.shift))
+                if t.kind == 0 {
+                    if !residual(dst, w, x, y, meta[1] as i64) { return null }
+                } else {
+                    dst[0] = (dst[0] as i64 + delta(meta[2], dst[1])) as u8
+                    dst[2] = (dst[2] as i64 + delta(meta[1], dst[1]) + delta(meta[0], dst[0])) as u8
+                }
+            }
+            x += 1
+        }
+        y += 1
+    }
+    out
+}
+
+fn lossless(b: *Bitmap, a: *mem.Arena, p: *u8, size: i64) -> bool {
+    if size < 6 || p[0] != 47 { return false }
+    let header = le32(p+1)
+    let width = (header & 16383)+1
+    let h = ((header >> 14)&16383)+1
+    if !dimensions(width, h) || (header>>29) != 0 { return false }
+    var w = width
+    var r = zeroed(Reader)
+    r.data = p+5
+    r.size = size-5
+    var transforms = zeroed([4]Transform)
+    var count = 0
+    var seen = 0
+    while take(&r, 1) != 0 {
+        let kind = take(&r, 2)
+        if (seen & (1<<kind)) != 0 { return false }
+        seen = seen | (1<<kind)
+        let t = &transforms[count]
+        count += 1
+        t.kind = kind
+        t.width = w
+        if kind == 2 { continue }
+        if kind == 3 {
+            t.count = 1 + take(&r, 8)
+            t.data = stream(&r, a, t.count, 1, false)
+            if t.data == null { return false }
+            var i = 4
+            while i < t.count*4 {
+                t.data[i] = (t.data[i] as i64 + t.data[i-4] as i64) as u8
+                i += 1
+            }
+            t.shift = if t.count <= 2 { 3 } else if t.count <= 4 { 2 } else if t.count <= 16 { 1 } else { 0 }
+            t.stride = (w+(1<<t.shift)-1)>>t.shift
+            w = t.stride
+        } else {
+            t.shift = 2 + take(&r, 3)
+            t.stride = (w+(1<<t.shift)-1)>>t.shift
+            t.data = stream(&r, a, t.stride, (h+(1<<t.shift)-1)>>t.shift, false)
+            if t.data == null { return false }
+        }
+    }
+    var pixels = stream(&r, a, w, h, true)
+    if pixels == null || r.failed { return false }
+    while count > 0 {
+        count -= 1
+        pixels = inverse(&transforms[count], a, pixels, h)
+        if pixels == null { return false }
+    }
+    if !allocate(b, width, h) { return false }
+    copy_bytes(b.pixels, pixels, width*h*4)
+    true
+}
+
+pub fn webp(b: *Bitmap, a: *mem.Arena, p: *u8, size: i64) -> bool {
+    if size < 20 || !equal_bytes(p+8, "WEBP", 4) || le32(p+4) != size-8 { return false }
+    var at = 12
+    var payload: *u8 = null
+    var n = 0
+    while at <= size-8 {
+        let tag = p+at
+        let len = le32(tag+4)
+        at += 8
+        if len > size-at { return false }
+        if equal_bytes(tag, "VP8L", 4) {
+            if payload != null { return false }
+            payload = p+at
+            n = len
+        } else if equal_bytes(tag, "VP8 ", 4) || equal_bytes(tag, "ANIM", 4) { return false }
+        at += len + (len&1)
+    }
+    at == size && payload != null && lossless(b, a, payload, n)
+}

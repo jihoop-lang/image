@@ -1,0 +1,178 @@
+// GIF87a / GIF89a. Decode the first image on the logical screen.
+import std.arena as mem
+import std.bytes { copy_bytes }
+import "bitmap.jhp" { Bitmap, allocate, dimensions, le16 }
+
+struct Palette { colors: *u8, count: i64 }
+
+fn palette(t: *Palette, data: *u8, size: i64, at: i64, flags: i64) -> i64 {
+    if flags < 128 { return at }
+    t.count = 2 << (flags & 7)
+    if t.count*3 > size-at { return -1 }
+    t.colors = data + at
+    at + t.count*3
+}
+
+// A dictionary entry points to a shorter prefix. The special next-code
+// case expands the previous string followed by its own first character.
+fn lzw(p: *u8, size: i64, bits: i64, dst: *u8, cap: i64) -> bool {
+    if bits < 2 || bits > 8 { return false }
+    let clear = 1 << bits
+    var prefix = zeroed([4096]u16)
+    var suffix = zeroed([4096]u8)
+    var stack = zeroed([4096]u8)
+    var width = bits+1
+    var next = clear+2
+    var old = -1
+    var first = 0
+    var at = 0
+    var pos = 0
+    var buf = 0
+    var left = 0
+    while true {
+        while left < width {
+            if at >= size { return false }
+            buf = buf | (p[at] as i64 << left)
+            left += 8
+            at += 1
+        }
+        let code = buf & ((1 << width)-1)
+        buf = buf >> width
+        left -= width
+        if code == clear {
+            old = -1
+            width = bits+1
+            next = clear+2
+            continue
+        }
+        if code == clear+1 { return pos == cap }
+        if code > next || (old < 0 && code >= clear) { return false }
+        var value = code
+        var n = 0
+        if code == next {
+            stack[n] = first as u8
+            n += 1
+            value = old
+        }
+        while value >= clear {
+            if n >= 4095 || value >= next { return false }
+            stack[n] = suffix[value]
+            n += 1
+            value = prefix[value] as i64
+        }
+        if n >= cap-pos { return false }
+        first = value
+        dst[pos] = first as u8
+        pos += 1
+        while n > 0 { n -= 1; dst[pos] = stack[n]; pos += 1 }
+        if old >= 0 && next < 4096 {
+            prefix[next] = old as u16
+            suffix[next] = first as u8
+            next += 1
+            if next == (1 << width) && width < 12 { width += 1 }
+        }
+        old = code
+    }
+    false
+}
+
+fn blocks(p: *u8, size: i64, offset: i64, dst: *u8, n: *i64) -> i64 {
+    var at = offset
+    *n = 0
+    while at < size {
+        let len = p[at] as i64
+        at += 1
+        if len == 0 { return at }
+        if len > size-at { return -1 }
+        if dst != null { copy_bytes(dst + *n, p+at, len) }
+        *n = *n + len
+        at += len
+    }
+    -1
+}
+
+fn draw(b: *Bitmap, desc: *u8, t: *Palette, transparent: i64, indices: *u8) -> bool {
+    let x0 = le16(desc)
+    let y0 = le16(desc+2)
+    let w = le16(desc+4)
+    let h = le16(desc+6)
+    var start: [5]i64 = [0,4,2,1,0]
+    var step: [5]i64 = [8,8,4,2,1]
+    let interlaced = (desc[8] as i64 & 64) != 0
+    var pass = if interlaced { 0 } else { 4 }
+    let end = if interlaced { 4 } else { 5 }
+    var pos = 0
+    while pass < end {
+        var y = start[pass]
+        while y < h {
+            var x = 0
+            while x < w {
+                let index = indices[pos] as i64
+                if index != transparent {
+                    if index >= t.count { return false }
+                    let dst = b.pixels + ((y0+y)*b.width + x0+x)*4
+                    copy_bytes(dst, t.colors+3*index, 3)
+                    dst[3] = 255
+                }
+                pos += 1
+                x += 1
+            }
+            y += step[pass]
+        }
+        pass += 1
+    }
+    true
+}
+
+pub fn gif(b: *Bitmap, a: *mem.Arena, p: *u8, size: i64) -> bool {
+    if size < 14 { return false }
+    let w = le16(p+6)
+    let h = le16(p+8)
+    if !dimensions(w, h) { return false }
+    var global = zeroed(Palette)
+    var at = palette(&global, p, size, 13, p[10] as i64)
+    var transparent = -1
+    var n = 0
+    while at >= 0 && at < size {
+        let tag = p[at] as i64
+        at += 1
+        if tag == 59 { return b.pixels != null }
+        if tag == 33 {
+            if at >= size { return false }
+            if p[at] == 249 {
+                if size-at < 7 || p[at+1] != 4 || p[at+6] != 0 { return false }
+                transparent = if (p[at+2] as i64 & 1) != 0 { p[at+5] as i64 } else { -1 }
+            }
+            at = blocks(p, size, at+1, null, &n)
+            continue
+        }
+        if tag != 44 || size-at < 9 { return false }
+        let desc = p+at
+        let fw = le16(desc+4)
+        let fh = le16(desc+6)
+        if fw == 0 || fh == 0 || le16(desc)+fw > w || le16(desc+2)+fh > h { return false }
+        var t = global
+        at = palette(&t, p, size, at+9, desc[8] as i64)
+        if at < 0 || at >= size || t.count == 0 { return false }
+        let bits = p[at] as i64
+        if b.pixels != null {
+            at = blocks(p, size, at+1, null, &n)
+            continue
+        }
+        let stream = mem.alloc(a, size-at)
+        at = blocks(p, size, at+1, stream, &n)
+        if at < 0 { return false }
+        let indices = mem.alloc(a, fw*fh)
+        if !lzw(stream, n, bits, indices, fw*fh) || !allocate(b, w, h) { return false }
+        if transparent < 0 && p[11] as i64 < global.count && (fw != w || fh != h) {
+            var i = 0
+            while i < w*h {
+                copy_bytes(b.pixels+4*i, global.colors+3*p[11] as i64, 3)
+                b.pixels[4*i+3] = 255
+                i += 1
+            }
+        }
+        if !draw(b, desc, &t, transparent, indices) { return false }
+    }
+    false
+}

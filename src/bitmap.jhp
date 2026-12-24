@@ -1,0 +1,23 @@
+import std.arena as mem
+
+pub struct Bitmap {
+    width: i64, height: i64, pixels: *u8, arena: *mem.Arena
+}
+
+pub fn dimensions(width: i64, height: i64) -> bool {
+    width >= 1 && height >= 1 && width <= 8192 && height <= 8192
+}
+
+pub fn allocate(b: *Bitmap, width: i64, height: i64) -> bool {
+    if b.pixels != null || !dimensions(width, height) { return false }
+    b.width = width
+    b.height = height
+    b.pixels = mem.alloc(b.arena, width * height * 4)
+    true
+}
+
+// Callers check the containing segment before reading individual fields.
+pub fn be16(p: *u8) -> i64 { (p[0] as i64 << 8) | p[1] as i64 }
+pub fn be32(p: *u8) -> i64 { (be16(p) << 16) | be16(p + 2) }
+pub fn le16(p: *u8) -> i64 { (p[1] as i64 << 8) | p[0] as i64 }
+pub fn le32(p: *u8) -> i64 { (le16(p + 2) << 16) | le16(p) }

@@ -1,0 +1,14 @@
+import "../mod.jhp" as image
+import std.io { print_int, println }
+
+fn main(argc: i64, argv: **u8) -> i64 {
+    if argc != 2 { return 1 }
+    let b = image.load(argv[1])
+    if b == null { return 2 }
+    print_int(b.width)
+    println(" pixels wide")
+    print_int(b.height)
+    println(" pixels high")
+    image.free(b)
+    0
+}

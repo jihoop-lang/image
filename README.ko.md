@@ -1,0 +1,74 @@
+# image
+
+[English](README.md) · [공개 API](mod.jhp) · [예제](examples/info.jhp) · [테스트 계획](tests/decoders.jtest)
+
+Jihoop으로 이미지 파일을 RGBA8 픽셀로 읽습니다. 의존 패키지는 Jihoop으로 만든
+[compress](https://github.com/jihoop-lang/compress) 하나입니다.
+창이나 GPU, 시스템 이미지 코덱 없이 동작합니다.
+
+## 실행
+
+image와 compress가 같은 작업 공간에 있으면 루트에서 다음과 같이 실행하세요.
+
+```sh
+export PATH="$PWD/jbuild/out:$PWD/jihoop/out:$PATH"
+(cd image && jihoop fetch --local compress ../compress)
+jbuild -C image build
+image/out/info image/tests/data/rgba.png
+```
+
+예제는 이미지의 너비와 높이를 출력합니다. 이웃 프로젝트에서 로컬 소스를
+사용하려면 `jihoop.jihoop`에 아래 의존성을 순서대로 추가하세요. 프로젝트
+디렉터리에서 `jihoop update compress --local ../compress`로 로컬 main 브랜치를
+선택하고 생성된 잠금 파일을 보관하세요.
+
+```text
+dep compress git "https://github.com/jihoop-lang/compress.git" branch "main"
+dep image path "../image"
+```
+
+```jihoop
+import image
+import std.io { print_int, println }
+
+fn main(argc: i64, argv: **u8) -> i64 {
+    if argc != 2 { return 1 }
+    let b = image.load(argv[1])
+    if b == null { return 2 }
+    print_int(b.width)
+    println(" pixels wide")
+    image.free(b)
+    0
+}
+```
+
+메모리 버퍼는 `image.decode(data, bytes)`로 읽습니다. 두 함수 모두 내용으로
+형식을 판별해 새 `*image.Bitmap`을 반환하고 실패하면 `null`을 반환합니다.
+호출 직후 입력 버퍼를 해제해도 됩니다. `b.pixels`에는 왼쪽 위부터 행 단위로
+`b.width * b.height * 4`바이트가 빈틈없이 들어 있습니다. RGB 값에 알파를
+미리 곱하지 않습니다. 사용한 뒤 `image.free(b)`를 한 번 호출하세요.
+
+## 지원 형식
+
+| 입력 | 읽을 수 있는 범위 |
+| --- | --- |
+| PNG | 회색조, RGB, 팔레트, 알파와 tRNS, 1·2·4비트 및 16비트 샘플, Adam7 인터레이스 |
+| JPEG | 8비트 허프먼 순차·프로그레시브 스캔, 재시작 마커, 회색조, RGB, YCbCr, CMYK, YCCK |
+| BMP | 40바이트 이상 Windows DIB 헤더, 무압축 1·4·8·16·24·32비트, 16·32비트 채널 마스크 |
+| QOI | RGB와 RGBA |
+| GIF | 논리 화면의 첫 프레임, 지역·전역 팔레트, 투명도, 인터레이스 |
+| WebP | 정지 무손실 VP8L, 접두 코드 그룹 최대 4096개 |
+
+입력은 최대 64 MiB이며 가로와 세로는 각각 8192픽셀까지 허용합니다. 저장된
+방향으로 한 장을 읽습니다. EXIF 회전, ICC 프로파일, 감마 보정은 적용하지
+않습니다. JPEG는 반올림과 색차 보간 방식에 따라 픽셀 값이 조금씩 달라질 수
+있습니다. 손실 WebP와 애니메이션 WebP, AVIF는 지원하지 않습니다.
+
+## 변경 사항 확인
+
+`jbuild -C image test --list`와 `jbuild -C image test --show codecs/scans`로
+테스트를 살펴보세요. `jbuild -C image test decoder/prefixes codecs/png codecs/scans`로
+잘린 입력, 투명도, JPEG 재시작을 확인합니다. gui에서 의존성을 갱신한 뒤
+`jbuild -C gui test images/files`로 Vulkan 렌더링 결과도 검사하세요.
+
+VP8L 구현은 [WebP 무손실 비트스트림 명세](https://developers.google.com/speed/webp/docs/webp_lossless_bitstream_specification)를 따릅니다.
