@@ -1,5 +1,5 @@
 package "image" {
-    version "0.2.0"
+    version "0.2.1"
     entry "mod.jhp"
 }
-dep compress git "https://github.com/jihoop-lang/compress.git" tag "v0.1.0"
+dep compress git "https://github.com/jihoop-lang/compress.git" tag "v0.1.1"

@@ -1,4 +1,4 @@
-# image 0.2.0
+# image 0.2.1
 
 [Manual](https://jihoop-lang.github.io/image/) · [한국어](README.ko.md) · [Public API](mod.jhp) · [Example](examples/info.jhp) · [Test plan](tests/decoders.jtest)
 
@@ -9,11 +9,11 @@ Jihoop. Decoding works without a window, GPU or system image codecs.
 ## Add to a project
 
 Run this command in the directory containing `jihoop.jihoop` to fetch image
-0.2.0 and its dependency compress 0.1.0. Commit the manifest and lock file
+0.2.1 and its dependency compress 0.1.1. Commit the manifest and lock file
 together.
 
 ```sh
-jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.0
+jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.1
 ```
 
 ## Read an image
@@ -93,10 +93,17 @@ height. To fetch the dependency from a sibling checkout, use
 
 ```sh
 jihoop fetch
-jbuild build
-out/info tests/data/rgba.png
+jbuild run -- tests/data/rgba.png
 ```
 
+This works on Linux x86-64 and AArch64, macOS on Apple Silicon and
+Windows x64. The inspector prints `2 pixels wide` and `2 pixels high`.
+On WASI Preview 1, preopen the fixture directory for file access.
+For a buffer already in memory, use `image.decode` or `image.open_bytes`.
+
+`jbuild test examples/info` checks the inspector on this host. With Jihoop
+0.16.1, jbuild 0.2.0 and Jihoop Script 0.2.0, `jbuild test targets/cross`
+compiles the inspector and checks the executable format for all five targets.
 
 Use `jbuild -C image test --list` and `jbuild -C image test --show codecs/scans`.
 Run `jbuild -C image test decoder/prefixes codecs/png codecs/scans` for

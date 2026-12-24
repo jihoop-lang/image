@@ -2,11 +2,11 @@
 
 ## 패키지 설치
 
-`jihoop.jihoop`이 있는 디렉터리에서 다음 명령을 실행하세요. image 0.2.0과
-compress 0.1.0을 함께 가져옵니다. 매니페스트와 잠금 파일을 함께 커밋하세요.
+`jihoop.jihoop`이 있는 디렉터리에서 다음 명령을 실행하세요. image 0.2.1과
+compress 0.1.1을 함께 가져옵니다. 매니페스트와 잠금 파일을 함께 커밋하세요.
 
 ```sh
-jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.0
+jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.1
 ```
 
 ## 이미지 읽기와 해제

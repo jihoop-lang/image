@@ -3,11 +3,11 @@
 ## Install the package
 
 Run this command in the directory containing `jihoop.jihoop` to fetch image
-0.2.0 and its dependency compress 0.1.0. Commit the manifest and lock file
+0.2.1 and its dependency compress 0.1.1. Commit the manifest and lock file
 together.
 
 ```sh
-jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.0
+jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.1
 ```
 
 ## Load and release

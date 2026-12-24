@@ -1,8 +1,25 @@
 program "out/info"
 
 build {
-    exec "mkdir" "-p" "out"
-    exec "${jihoop}" "build" "-O0" "--offline" "examples/info.jhp" "-o" "out/info"
+    exec "${jihoop}" "build" "-O0" "--offline" "examples/info.jhp" "-o" "${bin}"
+}
+
+group examples "Run the public example on this host" {
+    test info "Inspect a PNG from disk and report a missing input" {
+        run "tests/data/rgba.png" stdout "2 pixels wide\n2 pixels high\n" stderr ""
+        run "tests/data/missing.png" status 2 stdout "" stderr ""
+    }
 }
 
 include "tests/decoders.jtest"
+
+group targets "Inspect all five targets with Jihoop Script" optional {
+    matrix "x86_64-linux" "aarch64-linux" "aarch64-macos" "x86_64-windows" "wasm32-wasi"
+    test cross "Build the image example and check the target executable" {
+        exec "${jihoop}" "build" "--offline" "-O3" "--target" "${variant}" "examples/info.jhp" "-o" "${tmp}/image"
+        script `
+            import "@std/testing.jhps" { check_image }
+            check_image(read_bytes(args[0]), args[1])
+        ` "${tmp}/image" "${variant}"
+    }
+}

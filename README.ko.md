@@ -1,4 +1,4 @@
-# image 0.2.0
+# image 0.2.1
 
 [사용 설명서](https://jihoop-lang.github.io/image/ko/) · [English](README.md) · [공개 API](mod.jhp) · [예제](examples/info.jhp) · [테스트 계획](tests/decoders.jtest)
 
@@ -8,11 +8,11 @@ Jihoop으로 이미지 파일을 RGBA8 픽셀로 읽습니다. 의존 패키지�
 
 ## 프로젝트에 추가하기
 
-`jihoop.jihoop`이 있는 디렉터리에서 다음 명령을 실행하세요. image 0.2.0과
-compress 0.1.0을 함께 가져옵니다. 매니페스트와 잠금 파일을 함께 커밋하세요.
+`jihoop.jihoop`이 있는 디렉터리에서 다음 명령을 실행하세요. image 0.2.1과
+compress 0.1.1을 함께 가져옵니다. 매니페스트와 잠금 파일을 함께 커밋하세요.
 
 ```sh
-jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.0
+jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.1
 ```
 
 ## 이미지 읽기
@@ -91,10 +91,18 @@ GIF 프레임 처리 방식과 Netscape 반복 횟수, 무한 반복을 지원�
 
 ```sh
 jihoop fetch
-jbuild build
-out/info tests/data/rgba.png
+jbuild run -- tests/data/rgba.png
 ```
 
+리눅스 x86-64와 AArch64, Apple Silicon을 쓰는 macOS, Windows x64에서
+`2 pixels wide`와 `2 pixels high`가 출력됩니다. WASI Preview 1에서 파일을
+읽을 때는 예제 이미지가 들어 있는 디렉터리를 미리 열어 두세요.
+이미 메모리에 있는 데이터에는 `image.decode`나 `image.open_bytes`를 사용하세요.
+
+`jbuild test examples/info`는 현재 운영체제에서 예제 출력을 확인합니다.
+Jihoop 0.16.1, jbuild 0.2.0과 Jihoop Script 0.2.0을 준비한 뒤
+`jbuild test targets/cross`를 실행하면 다섯 대상의 예제를 빌드하고
+실행 파일 형식을 확인합니다.
 
 `jbuild -C image test --list`와 `jbuild -C image test --show codecs/scans`로
 테스트를 살펴보세요. `jbuild -C image test decoder/prefixes codecs/png codecs/scans`로
