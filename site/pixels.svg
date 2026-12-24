@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 344">
+  <defs>
+    <pattern id="alpha" width="24" height="24" patternUnits="userSpaceOnUse">
+      <rect width="24" height="24" fill="#fff"/>
+      <path fill="#dcdedc" d="M0 0h12v12H0zM12 12h12v12H12z"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="344" fill="#192532"/>
+  <rect x="40" y="44" width="256" height="256" fill="url(#alpha)"/>
+  <path fill="red" d="M40 44h128v128H40z"/>
+  <path fill="lime" fill-opacity=".502" d="M168 44h128v128H168z"/>
+  <path fill="#1e3c5a" d="M168 172h128v128H168z"/>
+  <g fill="#fffdf7" font-family="monospace" font-size="21">
+    <text x="334" y="82" fill="#ffcc83"> x,y  ·   RGBA8</text>
+    <text x="330" y="132">(0,0)   FF 00 00 FF</text>
+    <text x="330" y="174">(1,0)   00 FF 00 80</text>
+    <text x="330" y="216">(0,1)   00 00 FF 00</text>
+    <text x="330" y="258">(1,1)   1E 3C 5A FF</text>
+  </g>
+</svg>
