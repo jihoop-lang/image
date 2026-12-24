@@ -1,6 +1,6 @@
 # image 0.2.0
 
-[English](README.md) · [공개 API](mod.jhp) · [예제](examples/info.jhp) · [테스트 계획](tests/decoders.jtest)
+[사용 설명서](https://jihoop-lang.github.io/image/ko/) · [English](README.md) · [공개 API](mod.jhp) · [예제](examples/info.jhp) · [테스트 계획](tests/decoders.jtest)
 
 Jihoop으로 이미지 파일을 RGBA8 픽셀로 읽습니다. 의존 패키지는 Jihoop으로 만든
 [compress](https://github.com/jihoop-lang/compress) 하나입니다.
