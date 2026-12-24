@@ -1,13 +1,13 @@
 import std.bytes { copy_bytes, equal_bytes }
-import "bitmap.jhp" { Bitmap, allocate, be32 }
+import "bitmap.jhp" { Bitmap, dimensions, allocate, be32 }
 
-pub fn qoi(b: *Bitmap, data: *u8, size: i64) -> bool {
+pub fn qoi(b: *Bitmap, data: *u8, size: i64, limit: i64) -> bool {
     let end = size-8
     if end <= 14 || (data[12] != 3 && data[12] != 4) || data[13] > 1 ||
        !equal_bytes(data+end, "\x00\x00\x00\x00\x00\x00\x00\x01", 8) { return false }
     let w = be32(data+4)
     let h = be32(data+8)
-    if w > 8192 || h > 8192 || w*h > (end-14)*62 || !allocate(b, w, h) { return false }
+    if !dimensions(w, h, limit) || w*h > (end-14)*62 || !allocate(b, w, h) { return false }
     var table = zeroed([256]u8)
     var rgba: [4]u8 = [0,0,0,255]
     var pos = 0

@@ -272,14 +272,9 @@ pub fn advance(g: *Animation, b: *Bitmap) -> bool {
     draw(b, f.desc, &f.colors, f.transparent, g.indices)
 }
 
-pub fn begin(g: *Animation, b: *Bitmap, a: *mem.Arena, p: *u8, size: i64) -> bool {
+pub fn begin(g: *Animation, b: *Bitmap, a: *mem.Arena, p: *u8, size: i64, limit: i64) -> bool {
     if size < 14 { return false }
     let w = le16(p+6)
     let h = le16(p+8)
-    dimensions(w, h) && parse(g, a, p, size, w, h) && allocate(b, w, h) && advance(g, b)
-}
-
-pub fn gif(b: *Bitmap, a: *mem.Arena, p: *u8, size: i64) -> bool {
-    var g = zeroed(Animation)
-    begin(&g, b, a, p, size)
+    dimensions(w, h, limit) && parse(g, a, p, size, w, h) && allocate(b, w, h) && advance(g, b)
 }

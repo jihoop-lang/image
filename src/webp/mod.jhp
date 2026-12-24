@@ -90,12 +90,12 @@ fn inverse(t: *Transform, a: *mem.Arena, pixels: *u8, h: i64) -> *u8 {
     out
 }
 
-fn lossless(b: *Bitmap, a: *mem.Arena, p: *u8, size: i64) -> bool {
+fn lossless(b: *Bitmap, a: *mem.Arena, p: *u8, size: i64, limit: i64) -> bool {
     if size < 6 || p[0] != 47 { return false }
     let header = le32(p+1)
     let width = (header & 16383)+1
     let h = ((header >> 14)&16383)+1
-    if !dimensions(width, h) || (header>>29) != 0 { return false }
+    if !dimensions(width, h, limit) || (header>>29) != 0 { return false }
     var w = width
     var r = zeroed(Reader)
     r.data = p+5
@@ -143,7 +143,7 @@ fn lossless(b: *Bitmap, a: *mem.Arena, p: *u8, size: i64) -> bool {
     true
 }
 
-pub fn webp(b: *Bitmap, a: *mem.Arena, p: *u8, size: i64) -> bool {
+pub fn webp(b: *Bitmap, a: *mem.Arena, p: *u8, size: i64, limit: i64) -> bool {
     if size < 20 || !equal_bytes(p+8, "WEBP", 4) || le32(p+4) != size-8 { return false }
     var at = 12
     var payload: *u8 = null
@@ -160,5 +160,5 @@ pub fn webp(b: *Bitmap, a: *mem.Arena, p: *u8, size: i64) -> bool {
         } else if equal_bytes(tag, "VP8 ", 4) || equal_bytes(tag, "ANIM", 4) { return false }
         at += len + (len&1)
     }
-    at == size && payload != null && lossless(b, a, payload, n)
+    at == size && payload != null && lossless(b, a, payload, n, limit)
 }

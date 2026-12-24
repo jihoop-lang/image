@@ -39,6 +39,11 @@ or `null` on failure. Release the input immediately after the call.
 `b.pixels` holds `b.width * b.height * 4` bytes in row order from the top
 left, with straight alpha and no padding. Call `image.free(b)` once.
 
+On the main branch, use `image.decode_limited(data, bytes, max_pixels)`
+to cap the decoded area before allocating the raster or expanding image
+data. For example, a 640 × 480 image needs a budget of at least 307,200
+pixels. The input and per-axis limits still apply.
+
 ## Play a GIF
 
 `image.load` and `image.decode` return the first frame. For playback,
@@ -52,6 +57,12 @@ A sequence keeps one logical screen and, when needed, a buffer to restore
 the previous region. It respects GIF disposal and Netscape loop counts,
 including infinite loops. There is a limit of 65,536 frame descriptors.
 Static files have no next frame.
+
+For playback from memory on the main branch, use
+`image.open_bytes(data, bytes, max_pixels)`. The limit applies to the
+logical screen of a GIF. Use `image.MAX_PIXELS` for the same budget as
+`open`. Both memory APIs return null on failure and let you release the
+input immediately. See `jbuild test codecs/memory`.
 
 ## Formats
 

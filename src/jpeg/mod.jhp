@@ -4,12 +4,12 @@ import "../bitmap.jhp" { Bitmap, dimensions, be16 }
 import "entropy.jhp" { Frame, huffman, scan }
 import "render.jhp" { render }
 
-fn frame(f: *Frame, a: *mem.Arena, p: *u8, n: i64) -> bool {
+fn frame(f: *Frame, a: *mem.Arena, p: *u8, n: i64, limit: i64) -> bool {
     if f.count != 0 || n < 6 || p[0] != 8 { return false }
     f.height = be16(p+1)
     f.width = be16(p+3)
     f.count = p[5] as i64
-    if !dimensions(f.width, f.height) || n != 6+3*f.count ||
+    if !dimensions(f.width, f.height, limit) || n != 6+3*f.count ||
        (f.count != 1 && f.count != 3 && f.count != 4) { return false }
     var i = 0
     var blocks = 0
@@ -64,7 +64,7 @@ fn quantization(f: *Frame, a: *mem.Arena, p: *u8, n: i64) -> bool {
     n > 0
 }
 
-pub fn jpeg(b: *Bitmap, a: *mem.Arena, data: *u8, size: i64) -> bool {
+pub fn jpeg(b: *Bitmap, a: *mem.Arena, data: *u8, size: i64, limit: i64) -> bool {
     var f = zeroed(Frame)
     f.adobe = -1
     var at = 2
@@ -82,7 +82,7 @@ pub fn jpeg(b: *Bitmap, a: *mem.Arena, data: *u8, size: i64) -> bool {
         let p = data + at
         at += n
         if marker >= 192 && marker <= 194 {
-            if !frame(&f, a, p, n) { return false }
+            if !frame(&f, a, p, n, limit) { return false }
             f.progressive = marker == 194
         } else if marker == 196 {
             if !huffman(&f, p, n) { return false }

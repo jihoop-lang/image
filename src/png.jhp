@@ -8,12 +8,12 @@ struct Header {
     interlaced: bool, palette: *u8, colors: i64, alpha: *u8, transparent: i64
 }
 
-fn header(h: *Header, p: *u8) -> bool {
+fn header(h: *Header, p: *u8, limit: i64) -> bool {
     h.width = be32(p)
     h.height = be32(p + 4)
     h.depth = p[8] as i64
     h.kind = p[9] as i64
-    if !dimensions(h.width, h.height) || p[10] != 0 || p[11] != 0 || p[12] > 1 { return false }
+    if !dimensions(h.width, h.height, limit) || p[10] != 0 || p[11] != 0 || p[12] > 1 { return false }
     h.interlaced = p[12] != 0
     let k = h.kind
     if k > 6 || k == 1 || k == 5 { return false }
@@ -131,7 +131,7 @@ fn passes(h: *Header, raw: *u8, dst: *u8) -> i64 {
     at
 }
 
-pub fn png(b: *Bitmap, a: *mem.Arena, data: *u8, size: i64) -> bool {
+pub fn png(b: *Bitmap, a: *mem.Arena, data: *u8, size: i64, limit: i64) -> bool {
     var h = zeroed(Header)
     var at = 8
     let stream = mem.alloc(a, size)
@@ -145,7 +145,7 @@ pub fn png(b: *Bitmap, a: *mem.Arena, data: *u8, size: i64) -> bool {
         let p = tag + 4
         if compress.crc32(tag, len + 4) != be32(p + len) { return false }
         if at == 8 {
-            if !equal_bytes(tag, "IHDR", 4) || len != 13 || !header(&h, p) { return false }
+            if !equal_bytes(tag, "IHDR", 4) || len != 13 || !header(&h, p, limit) { return false }
         } else if equal_bytes(tag, "IDAT", 4) {
             if ended || (h.kind == 3 && h.colors == 0) { return false }
             started = true

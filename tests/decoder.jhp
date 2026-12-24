@@ -12,6 +12,30 @@ pub fn invalid() -> i64 {
     0
 }
 
+pub fn memory() -> i64 {
+    if image.open_bytes(null, 20, 4) != null || image.open_bytes("GIF", 3, 4) != null ||
+       image.open_bytes("GIF89a..", image.FILE_LIMIT+1, 1) != null ||
+       image.decode_limited("GIF89a..", 8, -1) != null { return 1 }
+    let paths = ["tests/data/rgba.png", "tests/data/scans.jpg", "tests/data/padding.bmp",
+                 "tests/data/rgba.qoi", "tests/data/rgba.webp", "tests/data/dispose.gif"]
+    let pixels = [4, 19*17, 4, 4, 4, 3]
+    var i = 0
+    while i < 6 {
+        let a = mem.arena()
+        let src = file.read(a, paths[i], 2048)
+        if src == null || image.open_bytes(src.data, src.len, pixels[i]-1) != null ||
+           image.decode_limited(src.data, src.len, pixels[i]-1) != null ||
+           image.open_bytes(src.data, src.len-1, pixels[i]) != null { return 2+i }
+        let s = image.open_bytes(src.data, src.len, pixels[i])
+        mem.release(a)
+        if s == null || s.current.width*s.current.height != pixels[i] || s.has_next != (i == 5) { return 10+i }
+        if i == 5 && (s.delay_ms != 100 || !image.advance(s) || s.current.pixels[1] != 255) { return 16 }
+        image.close(s)
+        i += 1
+    }
+    0
+}
+
 pub fn png() -> i64 {
     let b = image.load("tests/data/rgba.png")
     if b == null || b.width != 2 || b.height != 2 { return 2 }
