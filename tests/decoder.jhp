@@ -182,3 +182,32 @@ pub fn prefixes() -> i64 {
        !truncated("tests/data/padding.bmp") || !truncated("tests/data/gradient.webp") { return 1 }
     0
 }
+
+pub fn playback() -> i64 {
+    let s = image.open("tests/data/dispose.gif")
+    if s == null || s.current.width != 3 || s.current.height != 1 { return 1 }
+    var expected: [48]u8 = [
+        255,0,0,255, 255,0,0,255, 255,0,0,255,
+        0,255,0,255, 255,0,0,255, 255,0,0,255,
+        255,0,0,255, 0,0,255,255, 255,0,0,255,
+        255,0,0,255, 0,0,0,0, 0,255,0,255
+    ]
+    var frame = 0
+    while frame < 8 {
+        if !equal_bytes(s.current.pixels, &expected[(frame%4)*12], 12) ||
+           s.delay_ms != 100 + 50*(frame%4) { return 2 }
+        if frame < 7 && (!s.has_next || !image.advance(s)) { return 3 }
+        frame += 1
+    }
+    if s.has_next || image.advance(s) { return 4 }
+    image.close(s)
+    let one = image.open("tests/data/rgba.png")
+    if one == null || one.has_next || image.advance(one) || one.current.width != 2 { return 5 }
+    image.close(one)
+    let loop = image.open("tests/data/first.gif")
+    if loop == null || !image.advance(loop) || loop.current.pixels[1] != 255 ||
+       !image.advance(loop) || loop.current.pixels[1] != 0 || !loop.has_next { return 6 }
+    image.close(loop)
+    image.close(null)
+    0
+}

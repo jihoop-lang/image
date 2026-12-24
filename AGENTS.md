@@ -126,3 +126,6 @@ Use `codecs/scans` for JPEG restart intervals, `codecs/interlace` for
 packed PNG samples and `codecs/webp` for VP8L transforms. Run
 `decoder/prefixes` after changing a decoder's input bounds. Fetch the
 locked dependency with `(cd image && jihoop fetch --local compress ../compress)`.
+
+Keep playback timing in the viewer. The sequence owns the current bitmap.
+Use `codecs/playback` to check region disposal, delays and loop counts.

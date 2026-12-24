@@ -18,5 +18,6 @@ group codecs "Standalone image decoding" {
     case bmp "Respect row padding, orientation and pixel offsets" "bmp"
     case qoi "Decode QOI deltas, cache references and runs within the output bound" "qoi"
     case gif "Read the first GIF frame and deinterlace transparent rows" "gif"
+    case playback "Restore prior GIF pixels, clear disposed regions and honor frame delays and loops" "playback"
     case webp "Decode VP8L alpha, palette and spatial transforms" "webp"
 }

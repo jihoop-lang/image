@@ -4,7 +4,7 @@ import std.file
 pub import "src/bitmap.jhp" { Bitmap }
 import "src/png.jhp" { png }
 import "src/webp/mod.jhp" { webp }
-import "src/gif.jhp" { gif }
+import "src/gif.jhp" as animation
 import "src/bmp.jhp" { bmp }
 import "src/qoi.jhp" { qoi }
 import "src/jpeg/mod.jhp" { jpeg }
@@ -18,7 +18,7 @@ pub fn free(b: *Bitmap) {
 fn read_pixels(b: *Bitmap, a: *mem.Arena, data: *u8, bytes: i64) -> bool {
     if equal_bytes(data, "\x89PNG\r\n\x1a\n", 8) { return png(b, a, data, bytes) }
     if equal_bytes(data, "RIFF", 4) { return webp(b, a, data, bytes) }
-    if equal_bytes(data, "GIF87a", 6) || equal_bytes(data, "GIF89a", 6) { return gif(b, a, data, bytes) }
+    if equal_bytes(data, "GIF87a", 6) || equal_bytes(data, "GIF89a", 6) { return animation.gif(b, a, data, bytes) }
     if equal_bytes(data, "BM", 2) { return bmp(b, data, bytes) }
     if equal_bytes(data, "qoif", 4) { return qoi(b, data, bytes) }
     if data[0] == 255 && data[1] == 216 { return jpeg(b, a, data, bytes) }
@@ -43,4 +43,51 @@ pub fn load(path: *u8) -> *Bitmap {
     let b = if input == null { null } else { decode(input.data, input.len) }
     mem.release(a)
     b
+}
+
+// The current bitmap is borrowed until the next advance or close.
+pub struct Sequence {
+    current: *Bitmap, delay_ms: i64, has_next: bool
+    arena: *mem.Arena, animation: animation.Animation
+}
+
+pub fn close(s: *Sequence) {
+    if s != null {
+        free(s.current)
+        mem.release(s.arena)
+    }
+}
+
+pub fn advance(s: *Sequence) -> bool {
+    if s == null || !s.has_next { return false }
+    s.has_next = false
+    if !animation.advance(&s.animation, s.current) { return false }
+    s.delay_ms = animation.delay(&s.animation)
+    s.has_next = animation.more(&s.animation)
+    true
+}
+
+pub fn open(path: *u8) -> *Sequence {
+    let a = mem.arena()
+    let input = file.read(a, path, FILE_LIMIT)
+    if input == null { mem.release(a); return null }
+    if input.len >= 6 && (equal_bytes(input.data, "GIF87a", 6) || equal_bytes(input.data, "GIF89a", 6)) {
+        let s = mem.alloc_one(Sequence, a)
+        s.arena = a
+        let owner = mem.arena()
+        s.current = mem.alloc_one(Bitmap, owner)
+        s.current.arena = owner
+        if !animation.begin(&s.animation, s.current, a, input.data, input.len) { close(s); return null }
+        s.delay_ms = animation.delay(&s.animation)
+        s.has_next = animation.more(&s.animation)
+        return s
+    }
+    let b = decode(input.data, input.len)
+    mem.release(a)
+    if b == null { return null }
+    let owner = mem.arena()
+    let s = mem.alloc_one(Sequence, owner)
+    s.arena = owner
+    s.current = b
+    s
 }

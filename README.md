@@ -48,6 +48,20 @@ or `null` on failure. Release the input immediately after the call.
 `b.pixels` holds `b.width * b.height * 4` bytes in row order from the top
 left, with straight alpha and no padding. Call `image.free(b)` once.
 
+## Play a GIF
+
+`image.load` and `image.decode` return the first frame. For playback,
+call `image.open(path)`. Check the result for null and display the borrowed
+bitmap `s.current`. While `s.has_next`, wait `s.delay_ms` milliseconds before
+calling `image.advance(s)`. A false result while a frame is pending indicates
+a decoding error. Copy pixels before advancing if you need to keep them.
+Call `image.close(s)` once. Never free the borrowed bitmap separately.
+
+A sequence keeps one logical screen and, when needed, a buffer to restore
+the previous region. It respects GIF disposal and Netscape loop counts,
+including infinite loops. There is a limit of 65,536 frame descriptors.
+Static files have no next frame.
+
 ## Formats
 
 | Input | Supported decoding |
@@ -56,10 +70,10 @@ left, with straight alpha and no padding. Call `image.free(b)` once.
 | JPEG | 8-bit Huffman sequential and progressive scans, restart markers, grayscale, RGB, YCbCr, CMYK and YCCK |
 | BMP | Windows DIB headers of 40 bytes or more, uncompressed 1/4/8/16/24/32-bit and 16/32-bit channel masks |
 | QOI | RGB and RGBA |
-| GIF | First frame on the logical screen, local and global palettes, transparency and interlacing |
+| GIF | Animation, local and global palettes, transparency and interlacing |
 | WebP | Static lossless VP8L, up to 4096 prefix groups |
 
-Inputs are limited to 64 MiB and 8192 pixels per axis. Decoding returns one
+Inputs are limited to 64 MiB and 8192 pixels per axis. The single-image API returns one
 raster in stored orientation. It does not apply EXIF rotation, ICC profiles
 or gamma correction. JPEG rounding and chroma interpolation can differ
 slightly between decoders. Lossy WebP, animated WebP and AVIF are unsupported.
