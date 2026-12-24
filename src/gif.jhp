@@ -133,7 +133,7 @@ struct Frame {
 
 pub struct Animation {
     data: *u8, size: i64, background: *u8, first: *Frame, current: *Frame
-    repeats: i64, indices: *u8, stream: *u8, previous: *u8
+    repeats: i64, indices: *u8, stream: *u8, previous: *u8, working_bytes: i64
 }
 
 fn parse(g: *Animation, a: *mem.Arena, p: *u8, size: i64, w: i64, h: i64) -> bool {
@@ -155,9 +155,13 @@ fn parse(g: *Animation, a: *mem.Arena, p: *u8, size: i64, w: i64, h: i64) -> boo
             if last == null { return false }
             g.data = p
             g.size = size
+            g.working_bytes = size + count * size_of(Frame) + pixels + largest
             g.indices = mem.alloc(a, pixels)
             g.stream = mem.alloc(a, largest)
-            if restore { g.previous = mem.alloc(a, pixels*4) }
+            if restore {
+                g.previous = mem.alloc(a, pixels*4)
+                g.working_bytes += pixels*4
+            }
             if count == 1 { g.repeats = 0 }
             return true
         }

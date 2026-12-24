@@ -27,12 +27,17 @@ pub fn memory() -> i64 {
            image.decode_limited(src.data, src.len, pixels[i]-1) != null ||
            image.open_bytes(src.data, src.len-1, pixels[i]) != null { return 2+i }
         let s = image.open_bytes(src.data, src.len, pixels[i])
+        let bytes = src.len
         mem.release(a)
         if s == null || s.current.width*s.current.height != pixels[i] || s.has_next != (i == 5) { return 10+i }
+        if (i != 5 && image.working_bytes(s) != 0) || (i == 5 && image.working_bytes(s) <= bytes) { return 17 }
         if i == 5 && (s.delay_ms != 100 || !image.advance(s) || s.current.pixels[1] != 255) { return 16 }
         image.close(s)
         i += 1
     }
+    let still = image.open("tests/data/rows.gif")
+    if still == null || still.has_next || image.working_bytes(still) != 0 || still.current.width != 31 { return 18 }
+    image.close(still)
     0
 }
 

@@ -64,6 +64,11 @@ logical screen of a GIF. Use `image.MAX_PIXELS` for the same budget as
 `open`. Both memory APIs return null on failure and let you release the
 input immediately. See `jbuild test codecs/memory`.
 
+For a cache, count `s.current.width * s.current.height * 4` bytes for the
+bitmap plus `image.working_bytes(s)` for retained GIF input, descriptors
+and work buffers. The latter is zero for still images. These sizes exclude
+allocator overhead and any texture uploaded by the caller.
+
 ## Formats
 
 | Input | Supported decoding |

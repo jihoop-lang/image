@@ -65,6 +65,10 @@ pub struct Sequence {
     arena: *mem.Arena, animation: animation.Animation
 }
 
+// Payload retained for playback in addition to the current RGBA bitmap.
+// Callers can budget a cache without knowing the decoder's storage layout.
+pub fn working_bytes(s: *Sequence) -> i64 { s.animation.working_bytes }
+
 pub fn close(s: *Sequence) {
     if s != null {
         free(s.current)
@@ -81,6 +85,16 @@ pub fn advance(s: *Sequence) -> bool {
     true
 }
 
+fn still(b: *Bitmap, delay: i64) -> *Sequence {
+    if b == null { return null }
+    let a = mem.arena()
+    let s = mem.alloc_one(Sequence, a)
+    s.arena = a
+    s.current = b
+    s.delay_ms = delay
+    s
+}
+
 fn animated(a: *mem.Arena, data: *u8, bytes: i64, limit: i64) -> *Sequence {
     let s = mem.alloc_one(Sequence, a)
     s.arena = a
@@ -88,6 +102,12 @@ fn animated(a: *mem.Arena, data: *u8, bytes: i64, limit: i64) -> *Sequence {
     if !animation.begin(&s.animation, s.current, a, data, bytes, limit) { close(s); return null }
     s.delay_ms = animation.delay(&s.animation)
     s.has_next = animation.more(&s.animation)
+    if !s.has_next {
+        // A single-frame GIF never needs its encoded input or LZW buffers again.
+        let result = still(s.current, s.delay_ms)
+        mem.release(a)
+        return result
+    }
     s
 }
 
@@ -99,13 +119,7 @@ pub fn open_bytes(data: *u8, bytes: i64, max_pixels: i64) -> *Sequence {
         let a = mem.arena()
         return animated(a, mem.substring(a, data, bytes), bytes, max_pixels)
     }
-    let b = decode_limited(data, bytes, max_pixels)
-    if b == null { return null }
-    let owner = mem.arena()
-    let s = mem.alloc_one(Sequence, owner)
-    s.arena = owner
-    s.current = b
-    s
+    still(decode_limited(data, bytes, max_pixels), 0)
 }
 
 pub fn open(path: *u8) -> *Sequence {
