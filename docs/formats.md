@@ -14,6 +14,16 @@ raster in stored orientation. It does not apply EXIF rotation, ICC profiles
 or gamma correction. JPEG rounding and chroma interpolation can differ
 slightly between decoders. Lossy WebP, animated WebP and AVIF are unsupported.
 
+## PNG working memory
+
+For non-interlaced 8-bit RGBA, the decoder inflates directly into the bitmap
+allocation with one spare byte per row for the filter. The returned rows
+are tightly packed. The decoder reads a single IDAT payload directly from
+the input. For split streams it copies only the compressed bytes.
+
+Run `jihoop test png/rows png/adam7` to check the RGBA channels for
+both ordinary and interlaced rows.
+
 ## Compressed BMP
 
 Windows RLE4 and RLE8 files store palette indices from the bottom row up.

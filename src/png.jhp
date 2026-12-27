@@ -1,7 +1,7 @@
 import std.arena as mem
 import std.bytes { copy_bytes, equal_bytes }
 import compress
-import "bitmap.jhp" { Bitmap, dimensions, allocate, be16, be32 }
+import "bitmap.jhp" { Bitmap, dimensions, allocate, allocate_filtered, be16, be32 }
 
 struct Header {
     width: i64, height: i64, depth: i64, kind: i64, channels: i64
@@ -25,29 +25,42 @@ fn header(h: *Header, p: *u8, limit: i64) -> bool {
 fn abs(v: i64) -> i64 { if v < 0 { -v } else { v } }
 
 fn paeth(a: i64, b: i64, c: i64) -> i64 {
-    let da = abs(b-c)
-    let db = abs(a-c)
-    let dc = abs(a+b-2*c)
+    let da = abs(b - c)
+    let db = abs(a - c)
+    let dc = abs(a + b - 2 * c)
     if da <= db && da <= dc { return a }
     if db <= dc { b } else { c }
 }
 
-fn unfilter(row: *u8, prev: *u8, size: i64, step: i64, mode: i64) -> bool {
-    if mode == 0 { return true }
+fn unfilter(row: *u8, src: *u8, prev: *u8, size: i64, step: i64, mode: i64) -> bool {
     if mode > 4 { return false }
+    // With no previous row, Up is None and Paeth is Sub. Every nonempty
+    // row has at least one filter unit, including packed palette samples.
+    if mode == 0 || (mode == 2 && prev == null) {
+        if row != src { copy_bytes(row, src, size) }
+        return true
+    }
     var i = 0
-    while i < size {
-        let a = if i >= step { row[i-step] as i64 } else { 0 }
-        let b = if prev != null { prev[i] as i64 } else { 0 }
-        var add = a
-        if mode == 2 { add = b }
-        if mode == 3 { add = (a+b) >> 1 }
-        if mode == 4 {
-            let c = if prev != null && i >= step { prev[i-step] as i64 } else { 0 }
-            add = paeth(a, b, c)
+    if mode == 1 || (mode == 4 && prev == null) {
+        if row != src { copy_bytes(row, src, step) }
+        i = step
+        while i < size { row[i] = src[i] + row[i - step]; i += 1 }
+    } else if mode == 2 {
+        while i < size { row[i] = src[i] + prev[i]; i += 1 }
+    } else if mode == 3 {
+        while i < size {
+            let a = if i >= step { row[i - step] as i64 } else { 0 }
+            let b = if prev != null { prev[i] as i64 } else { 0 }
+            row[i] = (src[i] as i64 + ((a + b) >> 1)) as u8
+            i += 1
         }
-        row[i] = (row[i] as i64 + add) as u8
-        i += 1
+    } else {
+        while i < step { row[i] = src[i] + prev[i]; i += 1 }
+        while i < size {
+            let add = paeth(row[i - step] as i64, prev[i] as i64, prev[i - step] as i64)
+            row[i] = (src[i] as i64 + add) as u8
+            i += 1
+        }
     }
     true
 }
@@ -56,10 +69,10 @@ fn pixel(h: *Header, row: *u8, x: i64, dst: *u8) -> bool {
     let d = h.depth
     let k = h.kind
     if d == 8 && k == 6 {
-        dst[0] = row[4*x]
-        dst[1] = row[4*x+1]
-        dst[2] = row[4*x+2]
-        dst[3] = row[4*x+3]
+        dst[0] = row[4 * x]
+        dst[1] = row[4 * x + 1]
+        dst[2] = row[4 * x + 2]
+        dst[3] = row[4 * x + 3]
         return true
     }
     let maxval = (1 << d) - 1
@@ -67,16 +80,16 @@ fn pixel(h: *Header, row: *u8, x: i64, dst: *u8) -> bool {
     var i = 0
     while i < h.channels {
         let at = x * h.channels + i
-        if d == 16 { s[i] = be16(row + 2*at) }
+        if d == 16 { s[i] = be16(row + 2 * at) }
         else if d == 8 { s[i] = row[at] as i64 }
-        else { s[i] = (row[(at*d)>>3] as i64 >> (8 - d - ((at*d)&7))) & maxval }
+        else { s[i] = (row[(at * d) >> 3] as i64 >> (8 - d - ((at * d) & 7))) & maxval }
         i += 1
     }
     dst[3] = 255
     if k == 3 {
         let index = s[0]
         if index >= h.colors { return false }
-        copy_bytes(dst, h.palette + index*3, 3)
+        copy_bytes(dst, h.palette + index * 3, 3)
         if index < h.transparent { dst[3] = h.alpha[index] }
         return true
     }
@@ -84,23 +97,23 @@ fn pixel(h: *Header, row: *u8, x: i64, dst: *u8) -> bool {
     var clear = h.alpha != null
     i = 0
     while i < colors {
-        if clear && be16(h.alpha + 2*i) != s[i] { clear = false }
-        dst[i] = ((s[i]*255 + maxval/2)/maxval) as u8
+        if clear && be16(h.alpha + 2 * i) != s[i] { clear = false }
+        dst[i] = ((s[i] * 255 + maxval / 2) / maxval) as u8
         i += 1
     }
     if colors == 1 { dst[1] = dst[0]; dst[2] = dst[0] }
     if clear { dst[3] = 0 }
-    if k >= 4 { dst[3] = ((s[colors]*255 + maxval/2)/maxval) as u8 }
+    if k >= 4 { dst[3] = ((s[colors] * 255 + maxval / 2) / maxval) as u8 }
     true
 }
 
 // Use the same pass geometry for the exact inflation bound and scattering
 // samples. Empty Adam7 passes have no filter bytes.
 fn passes(h: *Header, raw: *u8, dst: *u8) -> i64 {
-    var xs: [8]i64 = [0,4,0,2,0,1,0,0]
-    var ys: [8]i64 = [0,0,4,0,2,0,1,0]
-    var dx: [8]i64 = [8,8,4,4,2,2,1,1]
-    var dy: [8]i64 = [8,8,8,4,4,2,2,1]
+    var xs: [8]i64 = [0, 4, 0, 2, 0, 1, 0, 0]
+    var ys: [8]i64 = [0, 0, 4, 0, 2, 0, 1, 0]
+    var dx: [8]i64 = [8, 8, 4, 4, 2, 2, 1, 1]
+    var dy: [8]i64 = [8, 8, 8, 4, 4, 2, 2, 1]
     let bits = h.channels * h.depth
     var pass = if h.interlaced { 0 } else { 7 }
     let end = if h.interlaced { 7 } else { 8 }
@@ -115,12 +128,18 @@ fn passes(h: *Header, raw: *u8, dst: *u8) -> i64 {
         var prev: *u8 = null
         while y < h.height {
             if raw != null {
-                let row = raw + at + 1
-                if !unfilter(row, prev, stride, (bits + 7)/8, raw[at] as i64) { return -1 }
-                var x = 0
-                while x < w {
-                    if !pixel(h, row, x, dst + 4*(y*h.width + xs[i] + x*dx[i])) { return -1 }
-                    x += 1
+                // Non-interlaced RGBA8 is already in output order. Write
+                // each byte behind the read position to close the gaps
+                // left by row filters, then predict from the compact row.
+                let src = raw + at + 1
+                let row = if raw == dst { dst + y * stride } else { src }
+                if !unfilter(row, src, prev, stride, (bits + 7) / 8, raw[at] as i64) { return -1 }
+                if raw != dst {
+                    var x = 0
+                    while x < w {
+                        if !pixel(h, row, x, dst + 4 * (y * h.width + xs[i] + x * dx[i])) { return -1 }
+                        x += 1
+                    }
                 }
                 prev = row
             }
@@ -131,10 +150,27 @@ fn passes(h: *Header, raw: *u8, dst: *u8) -> i64 {
     at
 }
 
+// The chunk scan has already validated a contiguous run of IDATs.
+// Borrow a single payload directly. For split streams, copy exactly
+// the compressed bytes without reserving space for unrelated metadata.
+fn idat_bytes(a: *mem.Arena, first: *u8, total: i64) -> *u8 {
+    if be32(first) == total { return first + 8 }
+    let bytes = mem.alloc(a, total)
+    var chunk = first
+    var at = 0
+    while at < total {
+        let n = be32(chunk)
+        copy_bytes(bytes + at, chunk + 8, n)
+        at += n
+        chunk += n + 12
+    }
+    bytes
+}
+
 pub fn png(b: *Bitmap, a: *mem.Arena, data: *u8, size: i64, limit: i64) -> bool {
     var h = zeroed(Header)
     var at = 8
-    let stream = mem.alloc(a, size)
+    var first: *u8 = null
     var n = 0
     var started = false
     var ended = false
@@ -149,22 +185,28 @@ pub fn png(b: *Bitmap, a: *mem.Arena, data: *u8, size: i64, limit: i64) -> bool 
         } else if equal_bytes(tag, "IDAT", 4) {
             if ended || (h.kind == 3 && h.colors == 0) { return false }
             started = true
-            copy_bytes(stream + n, p, len)
+            if n == 0 { first = data + at }
             n += len
         } else if equal_bytes(tag, "IEND", 4) {
             if len != 0 || at + 12 != size || n == 0 { return false }
+            let stream = idat_bytes(a, first, n)
             let need = passes(&h, null, null)
+            if !h.interlaced && h.kind == 6 && h.depth == 8 {
+                if !allocate_filtered(b, h.width, h.height) { return false }
+                return compress.zlib(stream, n, b.pixels, need) == need &&
+                    passes(&h, b.pixels, b.pixels) == need
+            }
             let raw = mem.alloc(a, need)
             if compress.zlib(stream, n, raw, need) != need || !allocate(b, h.width, h.height) { return false }
             return passes(&h, raw, b.pixels) == need
         } else if equal_bytes(tag, "PLTE", 4) {
             if started || h.palette != null || h.alpha != null || h.kind == 0 || h.kind == 4 ||
-               len < 3 || len > 768 || len % 3 != 0 || (h.kind == 3 && len/3 > (1 << h.depth)) { return false }
+                len < 3 || len > 768 || len % 3 != 0 || (h.kind == 3 && len / 3 > (1 << h.depth)) { return false }
             h.palette = p
-            h.colors = len/3
+            h.colors = len / 3
         } else if equal_bytes(tag, "tRNS", 4) {
             if started || h.alpha != null || h.kind >= 4 || (h.kind == 0 && len != 2) ||
-               (h.kind == 2 && len != 6) || (h.kind == 3 && (len == 0 || len > h.colors)) { return false }
+                (h.kind == 2 && len != 6) || (h.kind == 3 && (len == 0 || len > h.colors)) { return false }
             h.alpha = p
             h.transparent = len
         } else {

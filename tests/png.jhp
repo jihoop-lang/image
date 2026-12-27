@@ -1,0 +1,29 @@
+import "../mod.jhp" as image
+import std.testing { expect, expect_equal }
+
+fn check(path: *u8, w: i64, h: i64) {
+    expect(image.load_limited(path, w * h - 1) == null)
+    let b = image.load_limited(path, w * h)
+    expect(b != null)
+    expect_equal(b.width, w)
+    expect_equal(b.height, h)
+    for y in 0..h {
+        for x in 0..w {
+            for c in 0..4 {
+                let expected = (61 * x + 19 * y + 37 * c) as u8
+                expect_equal(b.pixels[4 * (y * w + x) + c], expected)
+            }
+        }
+    }
+    image.free(b)
+}
+
+// Compact all five RGBA8 filters across short rows and empty IDATs.
+pub fn test_rows() {
+    check("tests/data/rgba-rows.png", 2, 10)
+}
+
+// Restart row prediction in each of the seven Adam7 passes.
+pub fn test_adam7() {
+    check("tests/data/rgba-adam7.png", 5, 5)
+}

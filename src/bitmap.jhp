@@ -10,12 +10,22 @@ pub fn dimensions(width: i64, height: i64, limit: i64) -> bool {
     width >= 1 && height >= 1 && width <= 8192 && height <= 8192 && width * height <= limit
 }
 
-pub fn allocate(b: *Bitmap, width: i64, height: i64) -> bool {
+fn storage(b: *Bitmap, width: i64, height: i64, extra: i64) -> bool {
     if b.pixels != null || !dimensions(width, height, MAX_PIXELS) { return false }
     b.width = width
     b.height = height
-    b.pixels = mem.alloc(b.arena, width * height * 4)
+    b.pixels = mem.alloc(b.arena, width * height * 4 + extra)
     true
+}
+
+pub fn allocate(b: *Bitmap, width: i64, height: i64) -> bool {
+    storage(b, width, height, 0)
+}
+
+// Reserve one temporary filter byte per row. The decoder must compact
+// the rows into the usual tightly packed RGBA layout before returning.
+pub fn allocate_filtered(b: *Bitmap, width: i64, height: i64) -> bool {
+    storage(b, width, height, height)
 }
 
 // Callers check the containing segment before reading individual fields.
