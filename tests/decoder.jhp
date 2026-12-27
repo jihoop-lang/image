@@ -16,8 +16,10 @@ pub fn memory() -> i64 {
     if image.open_bytes(null, 20, 4) != null || image.open_bytes("GIF", 3, 4) != null ||
        image.open_bytes("GIF89a..", image.FILE_LIMIT+1, 1) != null ||
        image.decode_limited("GIF89a..", 8, -1) != null { return 1 }
-    let paths = ["tests/data/rgba.png", "tests/data/scans.jpg", "tests/data/padding.bmp",
-                 "tests/data/rgba.qoi", "tests/data/rgba.webp", "tests/data/dispose.gif"]
+    let paths: [6]*u8 = [
+        "tests/data/rgba.png", "tests/data/scans.jpg", "tests/data/padding.bmp",
+        "tests/data/rgba.qoi", "tests/data/rgba.webp", "tests/data/dispose.gif"
+    ]
     let pixels = [4, 19*17, 4, 4, 4, 3]
     var i = 0
     while i < 6 {
