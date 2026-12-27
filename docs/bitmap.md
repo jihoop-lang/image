@@ -2,8 +2,8 @@
 
 ## Install the package
 
-Use Git and a [Jihoop build from main](https://github.com/jihoop-lang/jihoop/tree/main).
-The package catalog was added after `v0.19.0`. Beside `project.jhp`, run
+Use Git and [Jihoop 0.20.0](https://jihoop-lang.github.io/jihoop/#install) or later.
+Run these commands in the directory containing `project.jhp`.
 
 ```sh
 jihoop tool search image

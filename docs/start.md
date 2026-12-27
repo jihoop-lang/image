@@ -1,7 +1,8 @@
 # Inspect a PNG and read its pixels
 
 To add the library to your project, use [jihoop add image](bitmap.md).
-To try the inspector, use the image checkout and a [Jihoop build from main](https://github.com/jihoop-lang/jihoop/tree/main).
+To try the inspector, use the image checkout with Git and
+[Jihoop 0.20.0](https://jihoop-lang.github.io/jihoop/#install) or later.
 The first command fetches the locked compress dependency.
 
 ## Check the result
