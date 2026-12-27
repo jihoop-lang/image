@@ -8,7 +8,7 @@ Jihoop으로 이미지 파일을 RGBA8 픽셀로 읽습니다. 의존 패키지�
 
 ## 프로젝트에 추가하기
 
-Git과 [Jihoop 0.20.0](https://jihoop-lang.github.io/jihoop/#install) 이상을 준비하세요.
+Git과 [Jihoop 0.20.1](https://jihoop-lang.github.io/jihoop/#install) 이상을 준비하세요.
 `project.jhp`이 있는 디렉터리에서 다음 명령을 실행하세요.
 
 ```sh

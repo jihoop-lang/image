@@ -2,7 +2,7 @@
 
 To add the library to your project, use [jihoop add image](bitmap.md).
 To try the inspector, use the image checkout with Git and
-[Jihoop 0.20.0](https://jihoop-lang.github.io/jihoop/#install) or later.
+[Jihoop 0.20.1](https://jihoop-lang.github.io/jihoop/#install) or later.
 The first command fetches the locked compress dependency.
 
 ## Check the result

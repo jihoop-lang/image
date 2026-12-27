@@ -8,7 +8,7 @@ Jihoop. Decoding works without a window, GPU or system image codecs.
 
 ## Add to a project
 
-Use Git and [Jihoop 0.20.0](https://jihoop-lang.github.io/jihoop/#install) or later.
+Use Git and [Jihoop 0.20.1](https://jihoop-lang.github.io/jihoop/#install) or later.
 Run these commands in the directory containing `project.jhp`.
 
 ```sh
