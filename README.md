@@ -9,7 +9,7 @@ Jihoop. Decoding works without a window, GPU or system image codecs.
 ## Add to a project
 
 Run this command in the directory containing `jihoop.jihoop` to fetch image
-0.2.2 and its dependency compress 0.1.1. Commit the manifest and lock file
+0.2.2 and its dependency compress 0.1.2. Commit the manifest and lock file
 together.
 
 ```sh
