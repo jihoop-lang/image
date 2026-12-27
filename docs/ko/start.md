@@ -1,13 +1,15 @@
 # PNG 크기와 픽셀 확인하기
 
-image 저장소에서 Jihoop과 jbuild로 예제를 만듭니다. 첫 명령은 잠금 파일에 지정된 compress를 받습니다.
+프로젝트에 라이브러리를 추가하려면 [jihoop add image](bitmap.md)를 사용하세요.
+예제를 실행하려면 image 저장소와 [Jihoop main 브랜치](https://github.com/jihoop-lang/jihoop/tree/main)에서
+빌드한 컴파일러가 필요합니다. 첫 명령은 잠금 파일에 지정된 compress를 받습니다.
 
 ## 결과 확인
 
 ```sh
 jihoop fetch
-jbuild run -- tests/data/rgba.png
-jbuild run examples/pixel.jhp -- tests/data/rgba.png
+jihoop run examples/info.jhp -- tests/data/rgba.png
+jihoop run examples/pixel.jhp -- tests/data/rgba.png
 ```
 
 가로와 세로가 각각 2픽셀이면 정상입니다. 행 사이에 여백이 없으므로 총 16바이트입니다. 프로그램에서는 `image.load(path)`가 null인지 확인한 뒤 `b.pixels`를 읽고 `image.free(b)`를 한 번 호출합니다. 메모리에는 `image.decode(data, bytes)`를 쓰세요.

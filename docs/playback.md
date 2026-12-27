@@ -19,7 +19,7 @@ Use `image.open_limited(path, max_pixels)` for a file or
 applies to the full logical screen of a GIF, even if a frame updates only
 a few pixels. Both return `null` on failure. You can release the input buffer
 as soon as `open_bytes` returns. The default `open` uses `image.MAX_PIXELS`.
-See `jbuild test codecs/files codecs/memory`.
+See `jihoop test codecs/files codecs/memory`.
 
 ## Size the cache
 

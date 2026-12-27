@@ -3,7 +3,8 @@ import std.arena as mem
 import std.file
 import std.bytes { equal_bytes }
 
-pub fn invalid() -> i64 {
+// Reject missing files, directories, short, oversized and unknown inputs.
+pub fn test_invalid() -> i64 {
     if image.load(null) != null || image.load("tests/data/missing.png") != null ||
        image.load("tests/data") != null || image.decode(null, 16) != null ||
        image.decode("bad", 3) != null || image.decode("12345678", 8) != null ||
@@ -232,7 +233,8 @@ fn truncated(path: *u8) -> bool {
     true
 }
 
-pub fn prefixes() -> i64 {
+// Reject every incomplete prefix of all six formats.
+pub fn test_prefixes() -> i64 {
     if !truncated("tests/data/rgba.png") || !truncated("tests/data/scans.jpg") ||
        !truncated("tests/data/first.gif") || !truncated("tests/data/rgba.qoi") ||
        !truncated("tests/data/padding.bmp") || !truncated("tests/data/gradient.webp") { return 1 }

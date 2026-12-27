@@ -1,6 +1,6 @@
 # image 0.2.2
 
-[Manual](https://jihoop-lang.github.io/image/) · [한국어](README.ko.md) · [Public API](mod.jhp) · [Example](examples/info.jhp) · [Test plan](tests/decoders.jtest)
+[Manual](https://jihoop-lang.github.io/image/) · [한국어](README.ko.md) · [Public API](mod.jhp) · [Example](examples/info.jhp) · [Test plan](tests/main.jhp)
 
 Read image files into RGBA8 pixels in Jihoop. The only package dependency
 is [compress](https://github.com/jihoop-lang/compress), also written in
@@ -8,13 +8,19 @@ Jihoop. Decoding works without a window, GPU or system image codecs.
 
 ## Add to a project
 
-Run this command in the directory containing `jihoop.jihoop` to fetch image
-0.2.2 and its dependency compress 0.1.2. Commit the manifest and lock file
-together.
+Use Git and a [Jihoop build from main](https://github.com/jihoop-lang/jihoop/tree/main).
+The package catalog was added after `v0.19.0`. Beside `project.jhp`, run
 
 ```sh
-jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.2
+jihoop tool search image
+jihoop add image
 ```
+
+The short name selects `main`, just like
+`jihoop add image git https://github.com/jihoop-lang/image.git branch main`.
+To select image 0.2.2 and its compress 0.1.2 dependency instead, run
+`jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.2`.
+Commit `project.jhp` and `jihoop.lock` together.
 
 ## Read an image
 
@@ -64,7 +70,7 @@ Use `image.open_limited(path, max_pixels)` for a file or
 applies to the full logical screen of a GIF, even if a frame updates only
 a few pixels. Both return `null` on failure. You can release the input buffer
 as soon as `open_bytes` returns. The default `open` uses `image.MAX_PIXELS`.
-See `jbuild test codecs/files codecs/memory`.
+See `jihoop test codecs/files codecs/memory`.
 
 For a cache, count `s.current.width * s.current.height * 4` bytes for the
 bitmap plus `image.working_bytes(s)` for retained GIF input, descriptors
@@ -95,8 +101,8 @@ height. To fetch the dependency from a sibling checkout, use
 
 ```sh
 jihoop fetch
-jbuild run -- tests/data/rgba.png
-jbuild run examples/pixel.jhp -- tests/data/rgba.png
+jihoop run examples/info.jhp -- tests/data/rgba.png
+jihoop run examples/pixel.jhp -- tests/data/rgba.png
 ```
 
 This works on Linux x86-64 and AArch64, macOS on Apple Silicon and
@@ -109,13 +115,13 @@ a 307,200-pixel limit and prints `RGBA 0 255 0 128`. The green channel
 stays at 255 even with partial transparency. Try changing the limit to
 three pixels, then four, and compare the results.
 
-Run `jbuild test examples/info examples/pixel` to check both programs.
-With Jihoop Script, `jbuild test targets/cross` checks their executable
+Run `jihoop test examples/info examples/pixel` to check both programs.
+`jihoop test targets/cross` checks their executable
 formats on all five targets.
 
-Use `jbuild -C image test --list` and `jbuild -C image test --show codecs/scans`.
-Run `jbuild -C image test decoder/prefixes codecs/png codecs/scans` for
+Use `jihoop -C image test --list` and `jihoop -C image test --show codecs/scans`.
+Run `jihoop -C image test decoder/prefixes codecs/png codecs/scans` for
 truncation, transparency and JPEG restart coverage. After updating the gui
-dependency, use `jbuild -C gui test images/files` to verify Vulkan readback.
+dependency, use `jihoop -C gui test images/files` to verify Vulkan readback.
 
 The VP8L implementation follows the [WebP lossless bitstream specification](https://developers.google.com/speed/webp/docs/webp_lossless_bitstream_specification).

@@ -1,0 +1,8 @@
+import std.ci { Context, test, jihoop }
+
+// Check the public API, the decoders at both optimization levels and all five targets.
+pub fn ci(ctx: *Context) {
+    jihoop(ctx, ["check", "--lib", "--offline"])
+    for opt in ["-O0", "-O3"] { test(ctx, str(opt)) }
+    jihoop(ctx, ["test", "--offline", "targets/cross"])
+}

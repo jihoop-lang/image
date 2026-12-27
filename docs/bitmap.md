@@ -2,13 +2,19 @@
 
 ## Install the package
 
-Run this command in the directory containing `jihoop.jihoop` to fetch image
-0.2.2 and its dependency compress 0.1.2. Commit the manifest and lock file
-together.
+Use Git and a [Jihoop build from main](https://github.com/jihoop-lang/jihoop/tree/main).
+The package catalog was added after `v0.19.0`. Beside `project.jhp`, run
 
 ```sh
-jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.2
+jihoop tool search image
+jihoop add image
 ```
+
+The short name selects `main`, just like
+`jihoop add image git https://github.com/jihoop-lang/image.git branch main`.
+To select image 0.2.2 and its compress 0.1.2 dependency instead, run
+`jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.2`.
+Commit `project.jhp` and `jihoop.lock` together.
 
 ## Load and release
 

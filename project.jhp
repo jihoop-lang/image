@@ -1,0 +1,11 @@
+import std.package *
+
+pub fn project() = Package {
+    name: "image",
+    version: "0.2.2",
+    entry: "mod.jhp",
+}
+
+pub fn dependencies() = [
+    git("compress", "https://github.com/jihoop-lang/compress.git", tag("v0.1.2")),
+]

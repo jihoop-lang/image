@@ -1,0 +1,18 @@
+import std.build { Context, program }
+import std.testing { expect_command, exact }
+
+// Inspect a PNG from disk and report a missing input.
+pub fn test_info(ctx: *Context) {
+    let path = program(ctx, "examples/info.jhp", format(ctx.mem, f"{ctx.tmp}/info"))
+    expect_command(ctx, [path, "tests/data/rgba.png"], 0, exact("2 pixels wide\n2 pixels high\n"), exact(""))
+    expect_command(ctx, [path, "tests/data/missing.png"], 2, exact(""), exact(""))
+}
+
+// Read a straight-alpha pixel and refuse a file over the pixel limit.
+pub fn test_pixel(ctx: *Context) {
+    let path = program(ctx, "examples/pixel.jhp", format(ctx.mem, f"{ctx.tmp}/pixel"))
+    expect_command(ctx, [path, "tests/data/rgba.png"], 0, exact("RGBA 0 255 0 128\n"), exact(""))
+    expect_command(ctx, [path], 1, exact(""), exact("usage: pixel FILE\n"))
+    expect_command(ctx, [path, "tests/data/wide.png"], 2, exact(""),
+        exact("Cannot load this file with a limit of 307200 pixels.\n"))
+}

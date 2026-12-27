@@ -1,0 +1,16 @@
+import std.build { Context, program }
+import std.testing { expect_image }
+
+// Inspect both example executables for every Jihoop target.
+pub fn test_cross(ctx: *Context) {
+    var cross = *ctx
+    cross.opt = "-O3"
+    for target in ["x86_64-linux", "aarch64-linux", "aarch64-macos", "x86_64-windows", "wasm32-wasi"] {
+        cross.target = str(target)
+        for name in ["info", "pixel"] {
+            let src = format(ctx.mem, f"examples/{name}.jhp")
+            let stem = format(ctx.mem, f"{ctx.tmp}/{name}")
+            expect_image(program(&cross, src, stem), cross.target)
+        }
+    }
+}

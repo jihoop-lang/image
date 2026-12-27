@@ -1,0 +1,37 @@
+import "decoder.jhp" as checks
+
+// Enforce a pixel budget across formats and keep playing after the input is released.
+pub fn test_memory() = checks.memory()
+
+// Enforce the exact file pixel budget for a PNG and a GIF logical screen.
+pub fn test_files() = checks.files()
+
+// Keep RGBA channels and reject incomplete or damaged PNG data.
+pub fn test_png() = checks.png()
+
+// Decode progressive JPEG bytes into opaque RGBA and reject truncation.
+pub fn test_jpeg() = checks.jpeg()
+
+// Match baseline and progressive 4:2:0 JPEG with odd dimensions and restart markers.
+pub fn test_scans() = checks.scans()
+
+// Unpack Adam7 palette rows and compare 16-bit transparency before scaling.
+pub fn test_interlace() = checks.interlace()
+
+// Reverse all five PNG row filters across split IDATs and reject unknown filters.
+pub fn test_filters() = checks.filters()
+
+// Respect row padding, orientation and pixel offsets.
+pub fn test_bmp() = checks.bmp()
+
+// Decode QOI deltas, cache references and runs within the output bound.
+pub fn test_qoi() = checks.qoi()
+
+// Read the first GIF frame and deinterlace transparent rows.
+pub fn test_gif() = checks.gif()
+
+// Restore prior GIF pixels, clear disposed regions and honor frame delays and loops.
+pub fn test_playback() = checks.playback()
+
+// Decode VP8L alpha, palette and spatial transforms.
+pub fn test_webp() = checks.webp()

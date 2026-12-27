@@ -19,7 +19,7 @@ GIF 프레임 처리 방식과 Netscape 반복 횟수, 무한 반복을 지원�
 몇 픽셀만 바꾸더라도 논리 화면 전체의 픽셀 수를 검사합니다. 두 함수 모두
 실패하면 `null`을 반환합니다. `open_bytes` 호출 직후 입력 버퍼를 해제해도 됩니다.
 기본 함수 `open`의 한도는 `image.MAX_PIXELS`입니다.
-`jbuild test codecs/files codecs/memory`로 확인할 수 있습니다.
+`jihoop test codecs/files codecs/memory`로 확인할 수 있습니다.
 
 ## 캐시 용량 계산
 

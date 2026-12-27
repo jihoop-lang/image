@@ -1,0 +1,11 @@
+import std.build { Context, program }
+
+// Build the image inspector.
+pub fn build(ctx: *Context) {
+    program(ctx, "examples/info.jhp", "out/info");
+}
+
+// Build the example that reads one pixel under a fixed limit.
+pub fn pixel(ctx: *Context) {
+    program(ctx, "examples/pixel.jhp", "out/pixel");
+}

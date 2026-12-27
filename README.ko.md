@@ -1,6 +1,6 @@
 # image 0.2.2
 
-[사용 설명서](https://jihoop-lang.github.io/image/ko/) · [English](README.md) · [공개 API](mod.jhp) · [예제](examples/info.jhp) · [테스트 계획](tests/decoders.jtest)
+[사용 설명서](https://jihoop-lang.github.io/image/ko/) · [English](README.md) · [공개 API](mod.jhp) · [예제](examples/info.jhp) · [테스트 계획](tests/main.jhp)
 
 Jihoop으로 이미지 파일을 RGBA8 픽셀로 읽습니다. 의존 패키지는 Jihoop으로 만든
 [compress](https://github.com/jihoop-lang/compress) 하나입니다.
@@ -8,12 +8,19 @@ Jihoop으로 이미지 파일을 RGBA8 픽셀로 읽습니다. 의존 패키지�
 
 ## 프로젝트에 추가하기
 
-`jihoop.jihoop`이 있는 디렉터리에서 다음 명령을 실행하세요. image 0.2.2와
-compress 0.1.2 버전을 함께 가져옵니다. 매니페스트와 잠금 파일을 함께 커밋하세요.
+Git과 [Jihoop main 브랜치](https://github.com/jihoop-lang/jihoop/tree/main)에서
+빌드한 컴파일러를 준비하세요. 카탈로그는 `v0.19.0` 이후에 추가됐습니다.
+`project.jhp`이 있는 디렉터리에서 다음 명령을 실행하세요.
 
 ```sh
-jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.2
+jihoop tool search image
+jihoop add image
 ```
+
+짧은 이름은 `jihoop add image git https://github.com/jihoop-lang/image.git branch main`과
+같이 `main` 브랜치를 선택합니다. image 0.2.2와 의존성인 compress 0.1.2를
+가져오려면 `jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.2`를
+사용하세요. `project.jhp`와 `jihoop.lock`을 함께 커밋하세요.
 
 ## 이미지 읽기
 
@@ -63,7 +70,7 @@ GIF 프레임 처리 방식과 Netscape 반복 횟수, 무한 반복을 지원�
 몇 픽셀만 바꾸더라도 논리 화면 전체의 픽셀 수를 검사합니다. 두 함수 모두
 실패하면 `null`을 반환합니다. `open_bytes` 호출 직후 입력 버퍼를 해제해도 됩니다.
 기본 함수 `open`의 한도는 `image.MAX_PIXELS`입니다.
-`jbuild test codecs/files codecs/memory`로 확인할 수 있습니다.
+`jihoop test codecs/files codecs/memory`로 확인할 수 있습니다.
 
 캐시 용량을 계산할 때는 비트맵 크기인 `s.current.width * s.current.height * 4`
 바이트에 `image.working_bytes(s)`를 더하세요. 이 함수는 재생에 필요한 GIF
@@ -93,8 +100,8 @@ GIF 프레임 처리 방식과 Netscape 반복 횟수, 무한 반복을 지원�
 
 ```sh
 jihoop fetch
-jbuild run -- tests/data/rgba.png
-jbuild run examples/pixel.jhp -- tests/data/rgba.png
+jihoop run examples/info.jhp -- tests/data/rgba.png
+jihoop run examples/pixel.jhp -- tests/data/rgba.png
 ```
 
 리눅스 x86-64와 AArch64, Apple Silicon을 쓰는 macOS, Windows x64에서
@@ -106,13 +113,13 @@ jbuild run examples/pixel.jhp -- tests/data/rgba.png
 픽셀을 읽고 `RGBA 0 255 0 128`을 출력합니다. 반투명해도 초록색 값은
 255입니다. 한도를 3픽셀로 바꾼 다음 4픽셀로 바꿔 결과를 비교해 보세요.
 
-`jbuild test examples/info examples/pixel`로 두 프로그램을 확인하세요.
-Jihoop Script가 있으면 `jbuild test targets/cross`로 다섯 대상의 실행 파일
+`jihoop test examples/info examples/pixel`로 두 프로그램을 확인하세요.
+`jihoop test targets/cross`로 다섯 대상의 실행 파일
 형식을 확인할 수 있습니다.
 
-`jbuild -C image test --list`와 `jbuild -C image test --show codecs/scans`로
-테스트를 살펴보세요. `jbuild -C image test decoder/prefixes codecs/png codecs/scans`로
+`jihoop -C image test --list`와 `jihoop -C image test --show codecs/scans`로
+테스트를 살펴보세요. `jihoop -C image test decoder/prefixes codecs/png codecs/scans`로
 잘린 입력, 투명도, JPEG 재시작을 확인합니다. gui에서 의존성을 갱신한 뒤
-`jbuild -C gui test images/files`로 Vulkan 렌더링 결과도 검사하세요.
+`jihoop -C gui test images/files`로 Vulkan 렌더링 결과도 검사하세요.
 
 VP8L 구현은 [WebP 무손실 비트스트림 명세](https://developers.google.com/speed/webp/docs/webp_lossless_bitstream_specification)를 따릅니다.
