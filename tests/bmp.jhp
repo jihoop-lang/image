@@ -1,0 +1,77 @@
+import "../mod.jhp" as image
+import std.arena as mem
+import std.bytes { equal_bytes }
+import std.file
+import std.testing { expect, expect_equal }
+
+fn check(path: *u8, indices: []u8) {
+    expect(image.load_limited(path, indices.len - 1) == null)
+    let b = image.load_limited(path, indices.len)
+    expect(b != null)
+    expect_equal(b.width, 9)
+    expect_equal(b.height, indices.len / 9)
+    var colors: [4][4]u8 = [
+        [20, 40, 60, 255], [255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255],
+    ]
+    for i, index in indices {
+        expect(equal_bytes(b.pixels + 4 * i, &colors[index as i64][0], 4))
+    }
+    image.free(b)
+}
+
+// Alternate high and low nibbles and ignore padding after an odd literal run.
+pub fn test_rle4() {
+    check("tests/data/rle4.bmp", [
+            2, 3, 0, 1, 2, 1, 0, 2, 3,
+            3, 2, 1, 0, 2, 3, 1, 3, 1,
+            1, 2, 1, 2, 1, 2, 1, 2, 1,
+        ])
+}
+
+// Keep palette entry zero in pixels skipped by horizontal and vertical deltas.
+pub fn test_rle8() {
+    check("tests/data/rle8.bmp", [
+            3, 2, 1, 0, 1, 1, 1, 1, 1,
+            0, 0, 0, 0, 0, 0, 2, 2, 2,
+            0, 0, 3, 3, 3, 0, 0, 0, 0,
+            1, 1, 1, 1, 2, 3, 2, 3, 1,
+        ])
+}
+
+fn reject(buf: *mem.Buffer, offset: i64, value: u8) {
+    let old = buf.data[offset]
+    buf.data[offset] = value
+    expect(image.decode(buf.data, buf.len) == null)
+    buf.data[offset] = old
+}
+
+// Require the matching palette depth, a bottom-up raster and the declared data range.
+pub fn test_header() {
+    let a = mem.arena()
+    let buf = file.read(a, "tests/data/rle4.bmp", 128)
+    expect(buf != null)
+    reject(buf, 30, 1)
+    reject(buf, 34, 0)
+    reject(buf, 34, 27)
+    buf.data[22] = 253
+    for i in 23..26 { buf.data[i] = 255 }
+    expect(image.decode(buf.data, buf.len) == null)
+    mem.release(a)
+}
+
+// Reject runs and deltas outside the raster, unknown colors and incomplete commands.
+pub fn test_commands() {
+    let a = mem.arena()
+    let buf = file.read(a, "tests/data/rle8.bmp", 128)
+    expect(buf != null)
+    reject(buf, 70, 10)
+    reject(buf, 71, 4)
+    reject(buf, 73, 6)
+    reject(buf, 84, 10)
+    reject(buf, 85, 3)
+    // Stop before the padding byte, inside a delta, or before the end marker.
+    reject(buf, 34, 9)
+    reject(buf, 34, 15)
+    reject(buf, 34, 34)
+    mem.release(a)
+}

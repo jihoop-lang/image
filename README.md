@@ -83,7 +83,7 @@ allocator overhead and any texture uploaded by the caller.
 | --- | --- |
 | PNG | Grayscale, RGB, indexed color, alpha and tRNS, including packed samples, 16-bit samples and Adam7 |
 | JPEG | 8-bit Huffman sequential and progressive scans, restart markers, grayscale, RGB, YCbCr, CMYK and YCCK |
-| BMP | Windows DIB headers of 40 bytes or more, uncompressed 1/4/8/16/24/32-bit and 16/32-bit channel masks |
+| BMP | Windows DIB headers of 40 bytes or more, uncompressed 1/4/8/16/24/32-bit, RLE4 and RLE8 palettes, 16/32-bit channel masks |
 | QOI | RGB and RGBA |
 | GIF | Animation, local and global palettes, transparency and interlacing |
 | WebP | Static lossless VP8L, up to 4096 prefix groups |
@@ -114,6 +114,10 @@ The [pixel example](examples/pixel.jhp) reads the top-right pixel under
 a 307,200-pixel limit and prints `RGBA 0 255 0 128`. The green channel
 stays at 255 even with partial transparency. Try changing the limit to
 three pixels, then four, and compare the results.
+
+For a compressed BMP, try `jihoop run examples/pixel.jhp -- tests/data/rle4.bmp`.
+The top-right pixel is blue (`RGBA 0 0 255 255`). Run `jihoop test bmp`
+to check both [run-length formats](docs/formats.md#compressed-bmp).
 
 Run `jihoop test examples/info examples/pixel` to check both programs.
 `jihoop test targets/cross` checks their executable

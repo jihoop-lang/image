@@ -4,7 +4,7 @@
 | --- | --- |
 | PNG | Grayscale, RGB, indexed color, alpha and tRNS, including packed samples, 16-bit samples and Adam7 |
 | JPEG | 8-bit Huffman sequential and progressive scans, restart markers, grayscale, RGB, YCbCr, CMYK and YCCK |
-| BMP | Windows DIB headers of 40 bytes or more, uncompressed 1/4/8/16/24/32-bit and 16/32-bit channel masks |
+| BMP | Windows DIB headers of 40 bytes or more, uncompressed 1/4/8/16/24/32-bit, RLE4 and RLE8 palettes, 16/32-bit channel masks |
 | QOI | RGB and RGBA |
 | GIF | Animation, local and global palettes, transparency and interlacing |
 | WebP | Static lossless VP8L, up to 4096 prefix groups |
@@ -13,6 +13,18 @@ Inputs are limited to 64 MiB and 8192 pixels per axis. The single-image API retu
 raster in stored orientation. It does not apply EXIF rotation, ICC profiles
 or gamma correction. JPEG rounding and chroma interpolation can differ
 slightly between decoders. Lossy WebP, animated WebP and AVIF are unsupported.
+
+## Compressed BMP
+
+Windows RLE4 and RLE8 files store palette indices from the bottom row up.
+They need a positive height and a compressed byte count in `biSizeImage`.
+The decoder accepts repeated runs, word-aligned literal runs and position
+deltas. Skipped pixels use palette entry zero. The output is top-down
+RGBA8 with opaque alpha, just like an uncompressed palette BMP.
+
+In `tests/data/rle8.bmp`, a delta skips part of the middle rows. Run
+`jihoop run examples/pixel.jhp -- tests/data/rle8.bmp` to check the top-right
+pixel. It prints `RGBA 255 0 0 255`.
 
 ## Pixel budget
 

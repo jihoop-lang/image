@@ -82,7 +82,7 @@ GIF 프레임 처리 방식과 Netscape 반복 횟수, 무한 반복을 지원�
 | --- | --- |
 | PNG | 회색조, RGB, 팔레트, 알파와 tRNS, 1·2·4비트 및 16비트 샘플, Adam7 인터레이스 |
 | JPEG | 8비트 허프먼 순차·프로그레시브 스캔, 재시작 마커, 회색조, RGB, YCbCr, CMYK, YCCK |
-| BMP | 40바이트 이상 Windows DIB 헤더, 무압축 1·4·8·16·24·32비트, 16·32비트 채널 마스크 |
+| BMP | 40바이트 이상 Windows DIB 헤더, 무압축 1·4·8·16·24·32비트, RLE4·RLE8 팔레트, 16·32비트 채널 마스크 |
 | QOI | RGB와 RGBA |
 | GIF | 애니메이션, 지역·전역 팔레트, 투명도, 인터레이스 |
 | WebP | 정지 무손실 VP8L, 접두 코드 그룹 최대 4096개 |
@@ -111,6 +111,10 @@ jihoop run examples/pixel.jhp -- tests/data/rgba.png
 [픽셀 예제](examples/pixel.jhp)는 한도를 307,200픽셀로 정한 뒤 오른쪽 위
 픽셀을 읽고 `RGBA 0 255 0 128`을 출력합니다. 반투명해도 초록색 값은
 255입니다. 한도를 3픽셀로 바꾼 다음 4픽셀로 바꿔 결과를 비교해 보세요.
+
+압축된 BMP는 `jihoop run examples/pixel.jhp -- tests/data/rle4.bmp`로
+읽어 보세요. 오른쪽 위 픽셀은 파란색(`RGBA 0 0 255 255`)입니다.
+`jihoop test bmp`로 [두 가지 압축 형식](docs/ko/formats.md#압축된-bmp)을 확인하세요.
 
 `jihoop test examples/info examples/pixel`로 두 프로그램을 확인하세요.
 `jihoop test targets/cross`로 다섯 대상의 실행 파일
