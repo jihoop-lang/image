@@ -1,0 +1,27 @@
+import "../mod.jhp" as image
+import std.io { print, print_int, println, put, put_int }
+
+fn main(argc: i64, argv: **u8) -> i64 {
+    if argc != 2 { put(2, "usage: pixel FILE\n"); return 1 }
+    let max_pixels = 640 * 480
+    let b = image.load_limited(argv[1], max_pixels)
+    if b == null {
+        put(2, "Cannot load this file with a limit of ")
+        put_int(2, max_pixels)
+        put(2, " pixels.\n")
+        return 2
+    }
+
+    // Each pixel takes four bytes. Pick the last pixel of the first row.
+    let top_right = b.pixels + 4 * (b.width - 1)
+    print("RGBA")
+    var channel = 0
+    while channel < 4 {
+        print(" ")
+        print_int(top_right[channel] as i64)
+        channel += 1
+    }
+    println("")
+    image.free(b)
+    0
+}

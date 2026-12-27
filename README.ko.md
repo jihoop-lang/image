@@ -1,4 +1,4 @@
-# image 0.2.1
+# image 0.2.2
 
 [사용 설명서](https://jihoop-lang.github.io/image/ko/) · [English](README.md) · [공개 API](mod.jhp) · [예제](examples/info.jhp) · [테스트 계획](tests/decoders.jtest)
 
@@ -8,11 +8,11 @@ Jihoop으로 이미지 파일을 RGBA8 픽셀로 읽습니다. 의존 패키지�
 
 ## 프로젝트에 추가하기
 
-`jihoop.jihoop`이 있는 디렉터리에서 다음 명령을 실행하세요. image 0.2.1과
-compress 0.1.1을 함께 가져옵니다. 매니페스트와 잠금 파일을 함께 커밋하세요.
+`jihoop.jihoop`이 있는 디렉터리에서 다음 명령을 실행하세요. image 0.2.2와
+compress 0.1.1 버전을 함께 가져옵니다. 매니페스트와 잠금 파일을 함께 커밋하세요.
 
 ```sh
-jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.1
+jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.2
 ```
 
 ## 이미지 읽기
@@ -38,10 +38,11 @@ fn main(argc: i64, argv: **u8) -> i64 {
 `b.width * b.height * 4`바이트가 빈틈없이 들어 있습니다. RGB 값에 알파를
 미리 곱하지 않습니다. 사용한 뒤 `image.free(b)`를 한 번 호출하세요.
 
-`image.decode_limited(data, bytes, max_pixels)`로 디코딩할
-픽셀 수를 제한할 수 있습니다. 래스터를 할당하거나 이미지 데이터를 풀기 전에
-검사합니다. 예를 들어 640 × 480 이미지는 307,200픽셀 이상을 허용해야
-읽을 수 있습니다. 입력 크기와 가로·세로 제한도 그대로 적용됩니다.
+픽셀 수를 제한하려면 파일에는 `image.load_limited(path, max_pixels)`를,
+메모리 버퍼에는 `image.decode_limited(data, bytes, max_pixels)`를 사용하세요.
+디코더가 래스터를 할당하거나 이미지 데이터를 풀기 전에 면적을 검사합니다.
+예를 들어 640 × 480 이미지를 읽으려면 307,200픽셀 이상을 허용해야 합니다.
+한도가 작으면 `null`을 반환합니다. 입력 크기와 가로·세로 제한도 그대로 적용됩니다.
 
 ## GIF 재생
 
@@ -57,11 +58,12 @@ fn main(argc: i64, argv: **u8) -> i64 {
 GIF 프레임 처리 방식과 Netscape 반복 횟수, 무한 반복을 지원합니다. 프레임은
 최대 65,536개이며 정지 이미지에는 다음 프레임이 없습니다.
 
-메모리 버퍼를 재생할 때는
-`image.open_bytes(data, bytes, max_pixels)`를 사용하세요. GIF는 논리 화면의
-픽셀 수로 검사합니다. `image.MAX_PIXELS`를 지정하면 `open`과 같은 한도를
-적용합니다. 두 메모리 API 모두 실패하면 null을 반환하며 호출 직후 원본을
-해제해도 됩니다. `jbuild test codecs/memory`로 확인할 수 있습니다.
+재생할 파일에는 `image.open_limited(path, max_pixels)`를, 메모리 버퍼에는
+`image.open_bytes(data, bytes, max_pixels)`를 사용하세요. GIF의 한 프레임이
+몇 픽셀만 바꾸더라도 논리 화면 전체의 픽셀 수를 검사합니다. 두 함수 모두
+실패하면 `null`을 반환합니다. `open_bytes` 호출 직후 입력 버퍼를 해제해도 됩니다.
+기본 함수 `open`의 한도는 `image.MAX_PIXELS`입니다.
+`jbuild test codecs/files codecs/memory`로 확인할 수 있습니다.
 
 캐시 용량을 계산할 때는 비트맵 크기인 `s.current.width * s.current.height * 4`
 바이트에 `image.working_bytes(s)`를 더하세요. 이 함수는 재생에 필요한 GIF
@@ -92,6 +94,7 @@ GIF 프레임 처리 방식과 Netscape 반복 횟수, 무한 반복을 지원�
 ```sh
 jihoop fetch
 jbuild run -- tests/data/rgba.png
+jbuild run examples/pixel.jhp -- tests/data/rgba.png
 ```
 
 리눅스 x86-64와 AArch64, Apple Silicon을 쓰는 macOS, Windows x64에서
@@ -99,10 +102,13 @@ jbuild run -- tests/data/rgba.png
 읽을 때는 예제 이미지가 들어 있는 디렉터리를 미리 열어 두세요.
 이미 메모리에 있는 데이터에는 `image.decode`나 `image.open_bytes`를 사용하세요.
 
-`jbuild test examples/info`는 현재 운영체제에서 예제 출력을 확인합니다.
-Jihoop 0.16.1, jbuild 0.2.0과 Jihoop Script 0.2.0을 준비한 뒤
-`jbuild test targets/cross`를 실행하면 다섯 대상의 예제를 빌드하고
-실행 파일 형식을 확인합니다.
+[픽셀 예제](examples/pixel.jhp)는 한도를 307,200픽셀로 정한 뒤 오른쪽 위
+픽셀을 읽고 `RGBA 0 255 0 128`을 출력합니다. 반투명해도 초록색 값은
+255입니다. 한도를 3픽셀로 바꾼 다음 4픽셀로 바꿔 결과를 비교해 보세요.
+
+`jbuild test examples/info examples/pixel`로 두 프로그램을 확인하세요.
+Jihoop Script가 있으면 `jbuild test targets/cross`로 다섯 대상의 실행 파일
+형식을 확인할 수 있습니다.
 
 `jbuild -C image test --list`와 `jbuild -C image test --show codecs/scans`로
 테스트를 살펴보세요. `jbuild -C image test decoder/prefixes codecs/png codecs/scans`로

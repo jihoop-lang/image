@@ -3,11 +3,11 @@
 ## Install the package
 
 Run this command in the directory containing `jihoop.jihoop` to fetch image
-0.2.1 and its dependency compress 0.1.1. Commit the manifest and lock file
+0.2.2 and its dependency compress 0.1.1. Commit the manifest and lock file
 together.
 
 ```sh
-jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.1
+jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.2
 ```
 
 ## Load and release
@@ -33,10 +33,11 @@ or `null` on failure. Release the input immediately after the call.
 `b.pixels` holds `b.width * b.height * 4` bytes in row order from the top
 left, with straight alpha and no padding. Call `image.free(b)` once.
 
-Use `image.decode_limited(data, bytes, max_pixels)`
-to cap the decoded area before allocating the raster or expanding image
-data. For example, a 640 × 480 image needs a budget of at least 307,200
-pixels. The input and per-axis limits still apply.
+Use `image.load_limited(path, max_pixels)` for a file or
+`image.decode_limited(data, bytes, max_pixels)` for a memory buffer.
+The decoder checks the area before allocating the raster or expanding
+image data. For example, a 640 × 480 image needs at least 307,200 pixels.
+A smaller budget returns `null`. The input and per-axis limits still apply.
 
 ## Find a pixel
 

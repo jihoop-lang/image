@@ -51,13 +51,17 @@ pub fn decode_limited(data: *u8, bytes: i64, max_pixels: i64) -> *Bitmap {
 
 pub fn decode(data: *u8, bytes: i64) -> *Bitmap { decode_limited(data, bytes, MAX_PIXELS) }
 
-pub fn load(path: *u8) -> *Bitmap {
+// Apply the same decoded pixel budget as decode_limited to a file.
+pub fn load_limited(path: *u8, max_pixels: i64) -> *Bitmap {
+    if path == null || max_pixels < 1 { return null }
     let a = mem.arena()
     let input = file.read(a, path, FILE_LIMIT)
-    let b = if input == null { null } else { decode(input.data, input.len) }
+    let b = if input == null { null } else { decode_limited(input.data, input.len, max_pixels) }
     mem.release(a)
     b
 }
+
+pub fn load(path: *u8) -> *Bitmap { load_limited(path, MAX_PIXELS) }
 
 // The current bitmap is borrowed until the next advance or close.
 pub struct Sequence {
@@ -122,12 +126,16 @@ pub fn open_bytes(data: *u8, bytes: i64, max_pixels: i64) -> *Sequence {
     still(decode_limited(data, bytes, max_pixels), 0)
 }
 
-pub fn open(path: *u8) -> *Sequence {
+// An animated GIF retains the file arena so frame descriptors stay valid.
+pub fn open_limited(path: *u8, max_pixels: i64) -> *Sequence {
+    if path == null || max_pixels < 1 { return null }
     let a = mem.arena()
     let input = file.read(a, path, FILE_LIMIT)
     if input == null { mem.release(a); return null }
-    if input.len >= 8 && gif(input.data) { return animated(a, input.data, input.len, MAX_PIXELS) }
-    let s = open_bytes(input.data, input.len, MAX_PIXELS)
+    if input.len >= 8 && gif(input.data) { return animated(a, input.data, input.len, max_pixels) }
+    let s = open_bytes(input.data, input.len, max_pixels)
     mem.release(a)
     s
 }
+
+pub fn open(path: *u8) -> *Sequence { open_limited(path, MAX_PIXELS) }

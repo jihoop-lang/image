@@ -12,13 +12,14 @@ the previous region. It respects GIF disposal and Netscape loop counts,
 including infinite loops. There is a limit of 65,536 frame descriptors.
 Static files have no next frame.
 
-## Play from memory
+## Limit the playback area
 
-For playback from memory, use
-`image.open_bytes(data, bytes, max_pixels)`. The limit applies to the
-logical screen of a GIF. Use `image.MAX_PIXELS` for the same budget as
-`open`. Both memory APIs return null on failure and let you release the
-input immediately. See `jbuild test codecs/memory`.
+Use `image.open_limited(path, max_pixels)` for a file or
+`image.open_bytes(data, bytes, max_pixels)` for a memory buffer. The limit
+applies to the full logical screen of a GIF, even if a frame updates only
+a few pixels. Both return `null` on failure. You can release the input buffer
+as soon as `open_bytes` returns. The default `open` uses `image.MAX_PIXELS`.
+See `jbuild test codecs/files codecs/memory`.
 
 ## Size the cache
 

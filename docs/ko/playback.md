@@ -12,13 +12,14 @@
 GIF 프레임 처리 방식과 Netscape 반복 횟수, 무한 반복을 지원합니다. 프레임은
 최대 65,536개이며 정지 이미지에는 다음 프레임이 없습니다.
 
-## 메모리에서 재생
+## 재생할 화면의 픽셀 수 제한하기
 
-메모리 버퍼를 재생할 때는
-`image.open_bytes(data, bytes, max_pixels)`를 사용하세요. GIF는 논리 화면의
-픽셀 수로 검사합니다. `image.MAX_PIXELS`를 지정하면 `open`과 같은 한도를
-적용합니다. 두 메모리 API 모두 실패하면 null을 반환하며 호출 직후 원본을
-해제해도 됩니다. `jbuild test codecs/memory`로 확인할 수 있습니다.
+재생할 파일에는 `image.open_limited(path, max_pixels)`를, 메모리 버퍼에는
+`image.open_bytes(data, bytes, max_pixels)`를 사용하세요. GIF의 한 프레임이
+몇 픽셀만 바꾸더라도 논리 화면 전체의 픽셀 수를 검사합니다. 두 함수 모두
+실패하면 `null`을 반환합니다. `open_bytes` 호출 직후 입력 버퍼를 해제해도 됩니다.
+기본 함수 `open`의 한도는 `image.MAX_PIXELS`입니다.
+`jbuild test codecs/files codecs/memory`로 확인할 수 있습니다.
 
 ## 캐시 용량 계산
 

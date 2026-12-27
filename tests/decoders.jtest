@@ -11,6 +11,7 @@ group codecs "Standalone image decoding" {
     matrix "-O0" "-O3"
     each { native "tests/decoder.jhp" "${source}" "${variant}" expect }
     case memory "Enforce a pixel budget across formats and keep playing after the input is released" "memory"
+    case files "Enforce the exact file pixel budget for a PNG and a GIF logical screen" "files"
     case png "Keep RGBA channels and reject incomplete or damaged PNG data" "png"
     case jpeg "Decode progressive JPEG bytes into opaque RGBA and reject truncation" "jpeg"
     case scans "Match baseline and progressive 4:2:0 JPEG with odd dimensions and restart markers" "scans"

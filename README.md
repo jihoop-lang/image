@@ -1,4 +1,4 @@
-# image 0.2.1
+# image 0.2.2
 
 [Manual](https://jihoop-lang.github.io/image/) · [한국어](README.ko.md) · [Public API](mod.jhp) · [Example](examples/info.jhp) · [Test plan](tests/decoders.jtest)
 
@@ -9,11 +9,11 @@ Jihoop. Decoding works without a window, GPU or system image codecs.
 ## Add to a project
 
 Run this command in the directory containing `jihoop.jihoop` to fetch image
-0.2.1 and its dependency compress 0.1.1. Commit the manifest and lock file
+0.2.2 and its dependency compress 0.1.1. Commit the manifest and lock file
 together.
 
 ```sh
-jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.1
+jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.2
 ```
 
 ## Read an image
@@ -39,10 +39,11 @@ or `null` on failure. Release the input immediately after the call.
 `b.pixels` holds `b.width * b.height * 4` bytes in row order from the top
 left, with straight alpha and no padding. Call `image.free(b)` once.
 
-Use `image.decode_limited(data, bytes, max_pixels)`
-to cap the decoded area before allocating the raster or expanding image
-data. For example, a 640 × 480 image needs a budget of at least 307,200
-pixels. The input and per-axis limits still apply.
+Use `image.load_limited(path, max_pixels)` for a file or
+`image.decode_limited(data, bytes, max_pixels)` for a memory buffer.
+The decoder checks the area before allocating the raster or expanding
+image data. For example, a 640 × 480 image needs at least 307,200 pixels.
+A smaller budget returns `null`. The input and per-axis limits still apply.
 
 ## Play a GIF
 
@@ -58,11 +59,12 @@ the previous region. It respects GIF disposal and Netscape loop counts,
 including infinite loops. There is a limit of 65,536 frame descriptors.
 Static files have no next frame.
 
-For playback from memory, use
-`image.open_bytes(data, bytes, max_pixels)`. The limit applies to the
-logical screen of a GIF. Use `image.MAX_PIXELS` for the same budget as
-`open`. Both memory APIs return null on failure and let you release the
-input immediately. See `jbuild test codecs/memory`.
+Use `image.open_limited(path, max_pixels)` for a file or
+`image.open_bytes(data, bytes, max_pixels)` for a memory buffer. The limit
+applies to the full logical screen of a GIF, even if a frame updates only
+a few pixels. Both return `null` on failure. You can release the input buffer
+as soon as `open_bytes` returns. The default `open` uses `image.MAX_PIXELS`.
+See `jbuild test codecs/files codecs/memory`.
 
 For a cache, count `s.current.width * s.current.height * 4` bytes for the
 bitmap plus `image.working_bytes(s)` for retained GIF input, descriptors
@@ -94,6 +96,7 @@ height. To fetch the dependency from a sibling checkout, use
 ```sh
 jihoop fetch
 jbuild run -- tests/data/rgba.png
+jbuild run examples/pixel.jhp -- tests/data/rgba.png
 ```
 
 This works on Linux x86-64 and AArch64, macOS on Apple Silicon and
@@ -101,9 +104,14 @@ Windows x64. The inspector prints `2 pixels wide` and `2 pixels high`.
 On WASI Preview 1, preopen the fixture directory for file access.
 For a buffer already in memory, use `image.decode` or `image.open_bytes`.
 
-`jbuild test examples/info` checks the inspector on this host. With Jihoop
-0.16.1, jbuild 0.2.0 and Jihoop Script 0.2.0, `jbuild test targets/cross`
-compiles the inspector and checks the executable format for all five targets.
+The [pixel example](examples/pixel.jhp) reads the top-right pixel under
+a 307,200-pixel limit and prints `RGBA 0 255 0 128`. The green channel
+stays at 255 even with partial transparency. Try changing the limit to
+three pixels, then four, and compare the results.
+
+Run `jbuild test examples/info examples/pixel` to check both programs.
+With Jihoop Script, `jbuild test targets/cross` checks their executable
+formats on all five targets.
 
 Use `jbuild -C image test --list` and `jbuild -C image test --show codecs/scans`.
 Run `jbuild -C image test decoder/prefixes codecs/png codecs/scans` for

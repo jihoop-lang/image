@@ -43,6 +43,31 @@ pub fn memory() -> i64 {
     0
 }
 
+pub fn files() -> i64 {
+    let still = "tests/data/rgba.png"
+    let moving = "tests/data/dispose.gif"
+    if image.load_limited(null, 4) != null || image.open_limited(null, 4) != null ||
+       image.load_limited(still, 0) != null || image.open_limited(moving, -1) != null { return 1 }
+    if image.load_limited(still, 3) != null || image.open_limited(still, 3) != null ||
+       image.load_limited(moving, 2) != null || image.open_limited(moving, 2) != null { return 2 }
+    let b = image.load_limited(still, 4)
+    let s = image.open_limited(still, 4)
+    let pixels = b != null && s != null && !s.has_next && b.width == 2 && b.height == 2 &&
+        equal_bytes(b.pixels, s.current.pixels, 16)
+    image.free(b)
+    image.close(s)
+    if !pixels { return 3 }
+    let first = image.load_limited(moving, 3)
+    let player = image.open_limited(moving, 3)
+    let ok = first != null && player != null && player.has_next &&
+        equal_bytes(first.pixels, player.current.pixels, 12) && image.advance(player) &&
+        player.current.pixels[1] == 255 && first.pixels[1] == 0
+    image.free(first)
+    image.close(player)
+    if !ok { return 4 }
+    0
+}
+
 pub fn png() -> i64 {
     let b = image.load("tests/data/rgba.png")
     if b == null || b.width != 2 || b.height != 2 { return 2 }

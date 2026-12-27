@@ -2,11 +2,11 @@
 
 ## 패키지 설치
 
-`jihoop.jihoop`이 있는 디렉터리에서 다음 명령을 실행하세요. image 0.2.1과
-compress 0.1.1을 함께 가져옵니다. 매니페스트와 잠금 파일을 함께 커밋하세요.
+`jihoop.jihoop`이 있는 디렉터리에서 다음 명령을 실행하세요. image 0.2.2와
+compress 0.1.1 버전을 함께 가져옵니다. 매니페스트와 잠금 파일을 함께 커밋하세요.
 
 ```sh
-jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.1
+jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.2
 ```
 
 ## 이미지 읽기와 해제
@@ -32,10 +32,11 @@ fn main(argc: i64, argv: **u8) -> i64 {
 `b.width * b.height * 4`바이트가 빈틈없이 들어 있습니다. RGB 값에 알파를
 미리 곱하지 않습니다. 사용한 뒤 `image.free(b)`를 한 번 호출하세요.
 
-`image.decode_limited(data, bytes, max_pixels)`로 디코딩할
-픽셀 수를 제한할 수 있습니다. 래스터를 할당하거나 이미지 데이터를 풀기 전에
-검사합니다. 예를 들어 640 × 480 이미지는 307,200픽셀 이상을 허용해야
-읽을 수 있습니다. 입력 크기와 가로·세로 제한도 그대로 적용됩니다.
+픽셀 수를 제한하려면 파일에는 `image.load_limited(path, max_pixels)`를,
+메모리 버퍼에는 `image.decode_limited(data, bytes, max_pixels)`를 사용하세요.
+디코더가 래스터를 할당하거나 이미지 데이터를 풀기 전에 면적을 검사합니다.
+예를 들어 640 × 480 이미지를 읽으려면 307,200픽셀 이상을 허용해야 합니다.
+한도가 작으면 `null`을 반환합니다. 입력 크기와 가로·세로 제한도 그대로 적용됩니다.
 
 ## 좌표로 픽셀 찾기
 

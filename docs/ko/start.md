@@ -7,9 +7,15 @@ image 저장소에서 Jihoop과 jbuild로 예제를 만듭니다. 첫 명령은 
 ```sh
 jihoop fetch
 jbuild run -- tests/data/rgba.png
+jbuild run examples/pixel.jhp -- tests/data/rgba.png
 ```
 
 가로와 세로가 각각 2픽셀이면 정상입니다. 행 사이에 여백이 없으므로 총 16바이트입니다. 프로그램에서는 `image.load(path)`가 null인지 확인한 뒤 `b.pixels`를 읽고 `image.free(b)`를 한 번 호출합니다. 메모리에는 `image.decode(data, bytes)`를 쓰세요.
+
+두 번째 예제는 오른쪽 위 픽셀을 읽고 `RGBA 0 255 0 128`을 출력합니다.
+`examples/pixel.jhp`에서 `640 * 480`을 `3`으로 바꾼 다음 `4`로 바꿔 보세요.
+2 × 2 이미지에는 정확히 4픽셀이 필요합니다. 한도가 작으면
+`image.load_limited`가 `null`을 반환합니다.
 
 ![예제의 네 픽셀과 RGBA 바이트](@/pixels.svg)
 
