@@ -2,7 +2,7 @@
 
 ## 패키지 설치
 
-Git과 [Jihoop 0.20.1](https://jihoop-lang.github.io/jihoop/#install) 이상을 준비하세요.
+Git과 [Jihoop 0.21.0](https://jihoop-lang.github.io/jihoop/#install) 이상을 준비하세요.
 `project.jhp`이 있는 디렉터리에서 다음 명령을 실행하세요.
 
 ```sh
@@ -11,8 +11,8 @@ jihoop add image
 ```
 
 짧은 이름은 `jihoop add image git https://github.com/jihoop-lang/image.git branch main`과
-같이 `main` 브랜치를 선택합니다. image 0.2.2와 의존성인 compress 0.1.2를
-가져오려면 `jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.2`를
+같이 `main` 브랜치를 선택합니다. image 0.3.0와 의존성인 compress 0.1.3를
+가져오려면 `jihoop add image git https://github.com/jihoop-lang/image.git tag v0.3.0`를
 사용하세요. `project.jhp`와 `jihoop.lock`을 함께 커밋하세요.
 
 ## 이미지 읽기와 해제

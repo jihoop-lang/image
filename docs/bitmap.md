@@ -2,7 +2,7 @@
 
 ## Install the package
 
-Use Git and [Jihoop 0.20.1](https://jihoop-lang.github.io/jihoop/#install) or later.
+Use Git and [Jihoop 0.21.0](https://jihoop-lang.github.io/jihoop/#install) or later.
 Run these commands in the directory containing `project.jhp`.
 
 ```sh
@@ -12,8 +12,8 @@ jihoop add image
 
 The short name selects `main`, just like
 `jihoop add image git https://github.com/jihoop-lang/image.git branch main`.
-To select image 0.2.2 and its compress 0.1.2 dependency instead, run
-`jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.2`.
+To select image 0.3.0 and its compress 0.1.3 dependency instead, run
+`jihoop add image git https://github.com/jihoop-lang/image.git tag v0.3.0`.
 Commit `project.jhp` and `jihoop.lock` together.
 
 ## Load and release

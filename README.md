@@ -1,4 +1,4 @@
-# image 0.2.2
+# image 0.3.0
 
 [Manual](https://jihoop-lang.github.io/image/) · [한국어](README.ko.md) · [Public API](mod.jhp) · [Example](examples/info.jhp) · [Test plan](tests/main.jhp)
 
@@ -8,7 +8,7 @@ Jihoop. Decoding works without a window, GPU or system image codecs.
 
 ## Add to a project
 
-Use Git and [Jihoop 0.20.1](https://jihoop-lang.github.io/jihoop/#install) or later.
+Use Git and [Jihoop 0.21.0](https://jihoop-lang.github.io/jihoop/#install) or later.
 Run these commands in the directory containing `project.jhp`.
 
 ```sh
@@ -18,8 +18,8 @@ jihoop add image
 
 The short name selects `main`, just like
 `jihoop add image git https://github.com/jihoop-lang/image.git branch main`.
-To select image 0.2.2 and its compress 0.1.2 dependency instead, run
-`jihoop add image git https://github.com/jihoop-lang/image.git tag v0.2.2`.
+To select image 0.3.0 and its compress 0.1.3 dependency instead, run
+`jihoop add image git https://github.com/jihoop-lang/image.git tag v0.3.0`.
 Commit `project.jhp` and `jihoop.lock` together.
 
 ## Read an image
