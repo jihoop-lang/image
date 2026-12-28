@@ -1,0 +1,15 @@
+// Even a decoder regression that accepts bad input returns an owned result.
+import "../mod.jhp" as image
+import std.testing { expect }
+
+pub fn bitmap(b: *image.Bitmap) {
+    let rejected = b == null
+    image.free(b)
+    expect(rejected)
+}
+
+pub fn sequence(s: *image.Sequence) {
+    let rejected = s == null
+    image.close(s)
+    expect(rejected)
+}

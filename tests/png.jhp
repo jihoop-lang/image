@@ -1,8 +1,9 @@
 import "../mod.jhp" as image
+import "../testing/rejected.jhp" as rejected
 import std.testing { expect, expect_equal }
 
 fn check(path: *u8, w: i64, h: i64) {
-    expect(image.load_limited(path, w * h - 1) == null)
+    rejected.bitmap(image.load_limited(path, w * h - 1))
     let b = image.load_limited(path, w * h)
     expect(b != null)
     expect_equal(b.width, w)

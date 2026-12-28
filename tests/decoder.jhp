@@ -1,271 +1,285 @@
 import "../mod.jhp" as image
+import "../testing/rejected.jhp" as rejected
 import std.arena as mem
 import std.file
 import std.bytes { equal_bytes }
+import std.testing { expect, expect_equal }
 
 // Reject missing files, directories, short, oversized and unknown inputs.
-pub fn test_invalid() -> i64 {
-    if image.load(null) != null || image.load("tests/data/missing.png") != null ||
-       image.load("tests/data") != null || image.decode(null, 16) != null ||
-       image.decode("bad", 3) != null || image.decode("12345678", 8) != null ||
-       image.decode("bad", 67108865) != null { return 1 }
+pub fn test_invalid() {
+    rejected.bitmap(image.load(null))
+    rejected.bitmap(image.load("tests/data/missing.png"))
+    rejected.bitmap(image.load("tests/data"))
+    rejected.bitmap(image.decode(null, 16))
+    rejected.bitmap(image.decode("bad", 3))
+    rejected.bitmap(image.decode("12345678", 8))
+    rejected.bitmap(image.decode("bad", image.FILE_LIMIT + 1))
     image.free(null)
-    0
 }
 
-pub fn memory() -> i64 {
-    if image.open_bytes(null, 20, 4) != null || image.open_bytes("GIF", 3, 4) != null ||
-       image.open_bytes("GIF89a..", image.FILE_LIMIT+1, 1) != null ||
-       image.decode_limited("GIF89a..", 8, -1) != null { return 1 }
+pub fn memory() {
+    rejected.sequence(image.open_bytes(null, 20, 4))
+    rejected.sequence(image.open_bytes("GIF", 3, 4))
+    rejected.sequence(image.open_bytes("GIF89a..", image.FILE_LIMIT + 1, 1))
+    rejected.bitmap(image.decode_limited("GIF89a..", 8, -1))
     let paths: [6]*u8 = [
         "tests/data/rgba.png", "tests/data/scans.jpg", "tests/data/padding.bmp",
         "tests/data/rgba.qoi", "tests/data/rgba.webp", "tests/data/dispose.gif"
     ]
-    let pixels = [4, 19*17, 4, 4, 4, 3]
-    var i = 0
-    while i < 6 {
+    let pixels = [4, 19 * 17, 4, 4, 4, 3]
+    for i, path in paths {
         let a = mem.arena()
-        let src = file.read(a, paths[i], 2048)
-        if src == null || image.open_bytes(src.data, src.len, pixels[i]-1) != null ||
-           image.decode_limited(src.data, src.len, pixels[i]-1) != null ||
-           image.open_bytes(src.data, src.len-1, pixels[i]) != null { return 2+i }
-        let s = image.open_bytes(src.data, src.len, pixels[i])
+        let src = file.read(a, path, 2048)
+        expect(src != null)
         let bytes = src.len
+        rejected.sequence(image.open_bytes(src.data, bytes, pixels[i] - 1))
+        rejected.bitmap(image.decode_limited(src.data, bytes, pixels[i] - 1))
+        rejected.sequence(image.open_bytes(src.data, bytes - 1, pixels[i]))
+        let s = image.open_bytes(src.data, bytes, pixels[i])
         mem.release(a)
-        if s == null || s.current.width*s.current.height != pixels[i] || s.has_next != (i == 5) { return 10+i }
-        if (i != 5 && image.working_bytes(s) != 0) || (i == 5 && image.working_bytes(s) <= bytes) { return 17 }
-        if i == 5 && (s.delay_ms != 100 || !image.advance(s) || s.current.pixels[1] != 255) { return 16 }
+        expect(s != null)
+        expect_equal(s.current.width * s.current.height, pixels[i])
+        expect(s.has_next == (i == 5))
+        if s.has_next {
+            expect(image.working_bytes(s) > bytes)
+            expect_equal(s.delay_ms, 100)
+            expect(image.advance(s))
+            expect_equal(s.current.pixels[1] as i64, 255)
+        } else {
+            expect_equal(image.working_bytes(s), 0)
+        }
         image.close(s)
-        i += 1
     }
     let still = image.open("tests/data/rows.gif")
-    if still == null || still.has_next || image.working_bytes(still) != 0 || still.current.width != 31 { return 18 }
+    expect(still != null && !still.has_next)
+    expect_equal(image.working_bytes(still), 0)
+    expect_equal(still.current.width, 31)
     image.close(still)
-    0
 }
 
-pub fn files() -> i64 {
+pub fn files() {
     let still = "tests/data/rgba.png"
     let moving = "tests/data/dispose.gif"
-    if image.load_limited(null, 4) != null || image.open_limited(null, 4) != null ||
-       image.load_limited(still, 0) != null || image.open_limited(moving, -1) != null { return 1 }
-    if image.load_limited(still, 3) != null || image.open_limited(still, 3) != null ||
-       image.load_limited(moving, 2) != null || image.open_limited(moving, 2) != null { return 2 }
+    rejected.bitmap(image.load_limited(null, 4))
+    rejected.sequence(image.open_limited(null, 4))
+    rejected.bitmap(image.load_limited(still, 0))
+    rejected.sequence(image.open_limited(moving, -1))
+    rejected.bitmap(image.load_limited(still, 3))
+    rejected.sequence(image.open_limited(still, 3))
+    rejected.bitmap(image.load_limited(moving, 2))
+    rejected.sequence(image.open_limited(moving, 2))
     let b = image.load_limited(still, 4)
     let s = image.open_limited(still, 4)
-    let pixels = b != null && s != null && !s.has_next && b.width == 2 && b.height == 2 &&
-        equal_bytes(b.pixels, s.current.pixels, 16)
+    expect(b != null && s != null && !s.has_next)
+    expect(b.width == 2 && b.height == 2)
+    expect(equal_bytes(b.pixels, s.current.pixels, 16))
     image.free(b)
     image.close(s)
-    if !pixels { return 3 }
     let first = image.load_limited(moving, 3)
     let player = image.open_limited(moving, 3)
-    let ok = first != null && player != null && player.has_next &&
-        equal_bytes(first.pixels, player.current.pixels, 12) && image.advance(player) &&
-        player.current.pixels[1] == 255 && first.pixels[1] == 0
+    expect(first != null && player != null && player.has_next)
+    expect(equal_bytes(first.pixels, player.current.pixels, 12))
+    expect(image.advance(player))
+    expect_equal(player.current.pixels[1] as i64, 255)
+    expect_equal(first.pixels[1] as i64, 0)
     image.free(first)
     image.close(player)
-    if !ok { return 4 }
-    0
 }
 
-pub fn png() -> i64 {
-    let b = image.load("tests/data/rgba.png")
-    if b == null || b.width != 2 || b.height != 2 { return 2 }
-    var expected: [16]u8 = [255,0,0,255, 0,255,0,128, 0,0,255,0, 30,60,90,255]
-    if !equal_bytes(b.pixels, &expected[0], 16) { return 3 }
-    image.free(b)
-    let a = mem.arena()
-    let data = file.read(a, "tests/data/rgba.png", 512)
-    if data == null || image.decode(data.data, data.len - 1) != null { return 4 }
-    data.data[45] = 0
-    if image.decode(data.data, data.len) != null { return 5 }
-    // A valid 8193 x 1 grayscale PNG exceeds the per-axis limit.
-    if image.load("tests/data/wide.png") != null { return 9 }
-    mem.release(a)
-    0
+fn dimensions(b: *image.Bitmap, width: i64, height: i64) {
+    expect(b != null)
+    expect_equal(b.width, width)
+    expect_equal(b.height, height)
 }
 
-pub fn jpeg() -> i64 {
-    let a = mem.arena()
-    let data = file.read(a, "tests/data/orange.jpg", 1024)
-    if data == null || image.decode(data.data, data.len - 4) != null { return 6 }
-    let b = image.decode(data.data, data.len)
-    mem.release(a)
-    if b == null || b.width != 3 || b.height != 2 { return 7 }
-    var i = 0
-    while i < 24 {
-        let p = b.pixels + i
-        if p[0] < 227 || p[0] > 233 || p[1] < 62 || p[1] > 68 ||
-           p[2] < 17 || p[2] > 23 || p[3] != 255 { return 8 }
-        i += 4
-    }
-    image.free(b)
-    0
-}
-
-fn four(path: *u8, alpha: bool) -> bool {
+fn four(path: *u8, alpha: bool) {
     let b = image.load(path)
-    if b == null { return false }
+    dimensions(b, 2, 2)
     var expected: [16]u8 = [255,0,0,255, 0,255,0,128, 0,0,255,0, 30,60,90,255]
     if !alpha { expected[7] = 255; expected[11] = 255 }
-    let ok = b.width == 2 && b.height == 2 && equal_bytes(b.pixels, &expected[0], 16)
+    expect(equal_bytes(b.pixels, &expected[0], 16))
     image.free(b)
-    ok
 }
 
-fn palette(path: *u8, w: i64, h: i64, gif: bool) -> bool {
+pub fn png() {
+    four("tests/data/rgba.png", true)
+    let a = mem.arena()
+    let data = file.read(a, "tests/data/rgba.png", 512)
+    expect(data != null && data.len > 45)
+    rejected.bitmap(image.decode(data.data, data.len - 1))
+    data.data[45] = 0
+    rejected.bitmap(image.decode(data.data, data.len))
+    mem.release(a)
+    // A valid 8193 x 1 grayscale PNG exceeds the per-axis limit.
+    rejected.bitmap(image.load("tests/data/wide.png"))
+}
+
+pub fn jpeg() {
+    let a = mem.arena()
+    let data = file.read(a, "tests/data/orange.jpg", 1024)
+    expect(data != null)
+    rejected.bitmap(image.decode(data.data, data.len - 4))
+    let b = image.decode(data.data, data.len)
+    mem.release(a)
+    dimensions(b, 3, 2)
+    for i in 0..6 {
+        let p = b.pixels + 4 * i
+        expect(p[0] >= 227 && p[0] <= 233)
+        expect(p[1] >= 62 && p[1] <= 68)
+        expect(p[2] >= 17 && p[2] <= 23)
+        expect_equal(p[3] as i64, 255)
+    }
+    image.free(b)
+}
+
+fn palette(path: *u8, w: i64, h: i64, gif: bool) {
     let b = image.load(path)
-    if b == null || b.width != w || b.height != h { return false }
+    dimensions(b, w, h)
     var colors: [16]u8 = [255,0,0,255, 0,255,0,128, 0,0,255,0, 30,60,90,255]
     if gif { colors[7] = 255; colors[10] = 0 }
-    var i = 0
-    while i < w*h {
+    for i in 0..w*h {
         let index = (i%w + i/w)%4
-        if !equal_bytes(b.pixels+4*i, &colors[4*index], 4) { return false }
-        i += 1
+        expect(equal_bytes(b.pixels + 4*i, &colors[4*index], 4))
     }
     image.free(b)
-    true
 }
 
-pub fn interlace() -> i64 {
-    if !palette("tests/data/adam7.png", 9, 7, false) { return 1 }
+pub fn interlace() {
+    palette("tests/data/adam7.png", 9, 7, false)
     let b = image.load("tests/data/gray16.png")
+    dimensions(b, 3, 1)
     var expected: [12]u8 = [0,0,0,255, 128,128,128,0, 255,255,255,255]
-    if b == null || b.width != 3 || b.height != 1 || !equal_bytes(b.pixels, &expected[0], 12) { return 2 }
+    expect(equal_bytes(b.pixels, &expected[0], 12))
     image.free(b)
-    0
 }
 
-pub fn filters() -> i64 {
-    if image.load("tests/data/filter.png") != null { return 1 }
+pub fn filters() {
+    rejected.bitmap(image.load("tests/data/filter.png"))
     let b = image.load("tests/data/filters.png")
-    if b == null || b.width != 3 || b.height != 5 { return 2 }
-    var i = 0
-    while i < 60 {
+    dimensions(b, 3, 5)
+    for i in 0..60 {
         let v = if i%4 == 3 { 255 } else { ((i%12/4*3+i%4)*31 + i/12*43)&255 }
-        if b.pixels[i] as i64 != v { return 3 }
-        i += 1
+        expect_equal(b.pixels[i] as i64, v)
     }
     image.free(b)
-    0
 }
 
-pub fn scans() -> i64 {
+pub fn scans() {
     let b = image.load("tests/data/baseline.jpg")
     let other = image.load("tests/data/scans.jpg")
-    if b == null || other == null || b.width != 19 || b.height != 17 ||
-       other.width != 19 || other.height != 17 || !equal_bytes(b.pixels, other.pixels, 19*17*4) { return 1 }
+    dimensions(b, 19, 17)
+    dimensions(other, 19, 17)
+    expect(equal_bytes(b.pixels, other.pixels, 19*17*4))
     var rgb: [18]u8 = [0,49,72, 41,83,143, 82,129,173, 124,169,210, 177,217,147, 115,162,208]
-    var i = 0
-    while i < 18 {
+    for i in 0..18 {
         let delta = b.pixels[i/3*61*4+i%3] as i64 - rgb[i] as i64
-        if delta < -3 || delta > 3 { return 2 }
-        i += 1
+        expect(delta >= -3 && delta <= 3)
     }
     image.free(b)
     image.free(other)
-    0
 }
 
-pub fn bmp() -> i64 {
-    if !four("tests/data/padding.bmp", false) { return 1 }
+pub fn bmp() {
+    four("tests/data/padding.bmp", false)
     let a = mem.arena()
     let filedata = file.read(a, "tests/data/padding.bmp", 128)
-    if filedata == null || filedata.len != 70 { return 2 }
+    expect(filedata != null && filedata.len == 70)
     let p = filedata.data
     p[22] = 254
     p[23] = 255
     p[24] = 255
     p[25] = 255
     let b = image.decode(p, 70)
-    if b == null || b.pixels[2] != 255 || b.pixels[8] != 255 { return 3 }
+    dimensions(b, 2, 2)
+    expect(b.pixels[2] == 255 && b.pixels[8] == 255)
     image.free(b)
     p[10] = 55
-    if image.decode(p, 70) != null { return 4 }
+    rejected.bitmap(image.decode(p, 70))
     mem.release(a)
-    0
 }
 
-pub fn qoi() -> i64 {
-    if !four("tests/data/rgba.qoi", true) { return 1 }
+pub fn qoi() {
+    four("tests/data/rgba.qoi", true)
     // A run of two opaque black pixels, a luma delta, then cache slot 53.
     let data = "qoif\x00\x00\x00\x04\x00\x00\x00\x01\x03\x00\xc1\xa1\x88\x35\x00\x00\x00\x00\x00\x00\x00\x01"
     let b = image.decode(data, 26)
+    dimensions(b, 4, 1)
     var expected: [16]u8 = [0,0,0,255, 0,0,0,255, 1,1,1,255, 0,0,0,255]
-    if b == null || !equal_bytes(b.pixels, &expected[0], 16) { return 2 }
+    expect(equal_bytes(b.pixels, &expected[0], 16))
     image.free(b)
-    if image.decode("qoif\x00\x00\x00\x01\x00\x00\x00\x01\x03\x00\xc1\x00\x00\x00\x00\x00\x00\x00\x01", 23) != null { return 3 }
-    0
+    let invalid = "qoif\x00\x00\x00\x01\x00\x00\x00\x01\x03\x00\xc1\x00\x00\x00\x00\x00\x00\x00\x01"
+    rejected.bitmap(image.decode(invalid, 23))
 }
 
-pub fn gif() -> i64 {
-    if !four("tests/data/first.gif", false) { return 1 }
-    if !palette("tests/data/rows.gif", 31, 17, true) { return 2 }
-    0
+pub fn gif() {
+    four("tests/data/first.gif", false)
+    palette("tests/data/rows.gif", 31, 17, true)
 }
 
-pub fn webp() -> i64 {
-    if !four("tests/data/rgba.webp", true) { return 1 }
+pub fn webp() {
+    four("tests/data/rgba.webp", true)
     let b = image.load("tests/data/gradient.webp")
-    if b == null || b.width != 37 || b.height != 21 { return 2 }
-    var i = 0
-    while i < 37*21*4 {
+    dimensions(b, 37, 21)
+    for i in 0..37*21*4 {
         let value = (i/4%37*5 + i/4/37*3 + i%4*37) & 255
-        if b.pixels[i] as i64 != value { return 3 }
-        i += 1
+        expect_equal(b.pixels[i] as i64, value)
     }
     image.free(b)
-    0
 }
 
-fn truncated(path: *u8) -> bool {
+fn truncated(path: *u8) {
     let a = mem.arena()
     let input = file.read(a, path, 2048)
-    if input == null { return false }
-    var i = 0
-    while i < input.len {
-        if image.decode(input.data, i) != null { return false }
-        i += 1
+    expect(input != null)
+    for i in 0..input.len {
+        rejected.bitmap(image.decode(input.data, i))
     }
     mem.release(a)
-    true
 }
 
 // Reject every incomplete prefix of all six formats.
-pub fn test_prefixes() -> i64 {
-    if !truncated("tests/data/rgba.png") || !truncated("tests/data/scans.jpg") ||
-       !truncated("tests/data/first.gif") || !truncated("tests/data/rgba.qoi") ||
-       !truncated("tests/data/padding.bmp") || !truncated("tests/data/gradient.webp") { return 1 }
-    0
+pub fn test_prefixes() {
+    truncated("tests/data/rgba.png")
+    truncated("tests/data/scans.jpg")
+    truncated("tests/data/first.gif")
+    truncated("tests/data/rgba.qoi")
+    truncated("tests/data/padding.bmp")
+    truncated("tests/data/gradient.webp")
 }
 
-pub fn playback() -> i64 {
+pub fn playback() {
     let s = image.open("tests/data/dispose.gif")
-    if s == null || s.current.width != 3 || s.current.height != 1 { return 1 }
+    expect(s != null)
+    dimensions(s.current, 3, 1)
     var expected: [48]u8 = [
         255,0,0,255, 255,0,0,255, 255,0,0,255,
         0,255,0,255, 255,0,0,255, 255,0,0,255,
         255,0,0,255, 0,0,255,255, 255,0,0,255,
         255,0,0,255, 0,0,0,0, 0,255,0,255
     ]
-    var frame = 0
-    while frame < 8 {
-        if !equal_bytes(s.current.pixels, &expected[(frame%4)*12], 12) ||
-           s.delay_ms != 100 + 50*(frame%4) { return 2 }
-        if frame < 7 && (!s.has_next || !image.advance(s)) { return 3 }
-        frame += 1
+    for frame in 0..8 {
+        expect(equal_bytes(s.current.pixels, &expected[(frame%4)*12], 12))
+        expect_equal(s.delay_ms, 100 + 50*(frame%4))
+        if frame < 7 {
+            expect(s.has_next)
+            expect(image.advance(s))
+        }
     }
-    if s.has_next || image.advance(s) { return 4 }
+    expect(!s.has_next)
+    expect(!image.advance(s))
     image.close(s)
     let one = image.open("tests/data/rgba.png")
-    if one == null || one.has_next || image.advance(one) || one.current.width != 2 { return 5 }
+    expect(one != null && !one.has_next)
+    expect(!image.advance(one))
+    dimensions(one.current, 2, 2)
     image.close(one)
     let loop = image.open("tests/data/first.gif")
-    if loop == null || !image.advance(loop) || loop.current.pixels[1] != 255 ||
-       !image.advance(loop) || loop.current.pixels[1] != 0 || !loop.has_next { return 6 }
+    expect(loop != null)
+    expect(image.advance(loop))
+    expect_equal(loop.current.pixels[1] as i64, 255)
+    expect(image.advance(loop))
+    expect_equal(loop.current.pixels[1] as i64, 0)
+    expect(loop.has_next)
     image.close(loop)
     image.close(null)
-    0
 }

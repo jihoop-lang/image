@@ -1,11 +1,12 @@
 import "../mod.jhp" as image
+import "../testing/rejected.jhp" as rejected
 import std.arena as mem
 import std.bytes { equal_bytes }
 import std.file
 import std.testing { expect, expect_equal }
 
 fn check(path: *u8, indices: []u8) {
-    expect(image.load_limited(path, indices.len - 1) == null)
+    rejected.bitmap(image.load_limited(path, indices.len - 1))
     let b = image.load_limited(path, indices.len)
     expect(b != null)
     expect_equal(b.width, 9)
@@ -41,7 +42,7 @@ pub fn test_rle8() {
 fn reject(buf: *mem.Buffer, offset: i64, value: u8) {
     let old = buf.data[offset]
     buf.data[offset] = value
-    expect(image.decode(buf.data, buf.len) == null)
+    rejected.bitmap(image.decode(buf.data, buf.len))
     buf.data[offset] = old
 }
 
@@ -55,7 +56,7 @@ pub fn test_header() {
     reject(buf, 34, 27)
     buf.data[22] = 253
     for i in 23..26 { buf.data[i] = 255 }
-    expect(image.decode(buf.data, buf.len) == null)
+    rejected.bitmap(image.decode(buf.data, buf.len))
     mem.release(a)
 }
 
