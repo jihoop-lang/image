@@ -1,6 +1,6 @@
 # image 0.3.0
 
-[Manual](https://jihoop-lang.github.io/image/) · [한국어](README.ko.md) · [Public API](mod.jhp) · [Example](examples/info.jhp) · [Test plan](tests/main.jhp)
+[Manual](https://jihoop-lang.github.io/image/) · [Korean](README.ko.md) · [Public API](mod.jhp) · [Example](examples/info.jhp) · [Test plan](tests/main.jhp)
 
 Read image files into RGBA8 pixels in Jihoop. The only package dependency
 is [compress](https://github.com/jihoop-lang/compress), also written in

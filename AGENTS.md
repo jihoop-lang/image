@@ -28,8 +28,9 @@ Look for these opportunities even when the request only mentions the app.
    Avoid adding public APIs for hypothetical needs.
 4. Test the behavior in the owning component and the original user workflow.
    Cover boundary and failure cases, check affected consumers and remove
-   obsolete workarounds. Update user-facing docs and examples in English and
-   Korean when behavior changes.
+   obsolete workarounds. Keep default docs and examples in English and
+   Korean translations in `*.ko.md` or `docs/ko/`. Test program behavior
+   independently of how each edition presents its examples.
 5. Before finishing, review any remaining workarounds. If an upstream fix
    is outside the task or the source is unavailable, report the reproducer,
    impact, relevant paths and a concrete proposed fix. Keep any necessary
@@ -114,8 +115,8 @@ Keep this section when refreshing the shared instructions above.
   Keep premultiplication, scaling and graphics resource ownership in gui.
 - Use compress for DEFLATE, zlib and shared prefix codes. Keep image-specific
   filtering, palettes, component sampling and color conversion in image.
-- Keep README.md and README.ko.md in sync. Document the supported subsets
-  and include a small pixel fixture for each new format.
+- Document the supported subsets and include a small pixel fixture for
+  each new format.
 
 ### Focused checks
 
