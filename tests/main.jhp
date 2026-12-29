@@ -3,3 +3,4 @@ pub import "decoder.jhp" as decoder
 pub import "codecs.jhp" as codecs
 pub import "bmp.jhp" as bmp
 pub import "png.jhp" as png
+pub import "orientation.jhp" as orientation

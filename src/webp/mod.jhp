@@ -4,6 +4,7 @@ import std.bytes { equal_bytes, copy_bytes }
 import compress.prefix { Reader, take }
 import "../bitmap.jhp" { Bitmap, allocate, dimensions, le32 }
 import "codes.jhp" { stream }
+import "../orientation.jhp" as exif
 
 struct Transform {
     kind: i64, width: i64, shift: i64, stride: i64, data: *u8, count: i64
@@ -143,7 +144,7 @@ fn lossless(b: *Bitmap, a: *mem.Arena, p: *u8, size: i64, limit: i64) -> bool {
     true
 }
 
-pub fn webp(b: *Bitmap, a: *mem.Arena, p: *u8, size: i64, limit: i64) -> bool {
+pub fn webp(b: *Bitmap, a: *mem.Arena, p: *u8, size: i64, limit: i64, orientation: *i64) -> bool {
     if size < 20 || !equal_bytes(p+8, "WEBP", 4) || le32(p+4) != size-8 { return false }
     var at = 12
     var payload: *u8 = null
@@ -157,6 +158,9 @@ pub fn webp(b: *Bitmap, a: *mem.Arena, p: *u8, size: i64, limit: i64) -> bool {
             if payload != null { return false }
             payload = p+at
             n = len
+        } else if orientation != null && *orientation == 0 && equal_bytes(tag, "EXIF", 4) {
+            let skip = if exif.prefixed(p + at, len) { 6 } else { 0 }
+            *orientation = exif.tiff(p + at + skip, len - skip)
         } else if equal_bytes(tag, "VP8 ", 4) || equal_bytes(tag, "ANIM", 4) { return false }
         at += len + (len&1)
     }

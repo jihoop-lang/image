@@ -1,9 +1,11 @@
 import "../mod.jhp" as image
+import std.bytes { equal }
 import std.io { print_int, println }
 
 fn main(argc: i64, argv: **u8) -> i64 {
-    if argc != 2 { return 1 }
-    let b = image.load(argv[1])
+    let oriented = argc == 3 && equal(argv[1], "--oriented")
+    if argc != 2 && !oriented { return 1 }
+    let b = if oriented { image.load_oriented(argv[2], image.MAX_PIXELS) } else { image.load(argv[1]) }
     if b == null { return 2 }
     print_int(b.width)
     println(" pixels wide")

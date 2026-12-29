@@ -1,0 +1,203 @@
+import "../mod.jhp" as image
+import "../src/orientation.jhp" as exif
+import "../testing/orientation.jhp" as fixture
+import "../testing/rejected.jhp" as rejected
+import std.arena as mem
+import std.bytes { equal_bytes }
+import std.file
+import std.string { to_c }
+import std.task { Context }
+import std.testing { expect, expect_equal, fail }
+
+// Read the original in display order. Each tag selects a starting corner
+// and a signed horizontal and vertical stride in the stored image.
+fn check(stored: *image.Bitmap, shown: *image.Bitmap, tag: i64) {
+    expect(stored != null && shown != null)
+    let w = stored.width
+    let h = stored.height
+    expect_equal(shown.width, if tag >= 5 { h } else { w })
+    expect_equal(shown.height, if tag >= 5 { w } else { h })
+    let first = [0, w - 1, w * h - 1, w * (h - 1), 0, w * (h - 1), w * h - 1, w - 1]
+    let across = [1, -1, -1, 1, w, -w, -w, w]
+    let down = [w, w, -w, -w, 1, 1, -1, -1]
+    let i = tag - 1
+    if i < 0 || i >= 8 { fail("unexpected orientation") }
+    for y in 0..shown.height {
+        for x in 0..shown.width {
+            let src = first[i] + x * across[i] + y * down[i]
+            expect(src >= 0 && src < w * h)
+            let dst = y * shown.width + x
+            expect(equal_bytes(stored.pixels + 4 * src, shown.pixels + 4 * dst, 4))
+        }
+    }
+}
+
+// Decode all eight IFD0 orientations in both byte orders, preserving the original API.
+pub fn test_jpeg(ctx: *Context) {
+    let paths: [2]*u8 = ["tests/data/baseline.jpg", "tests/data/scans.jpg"]
+    for path in paths {
+        let source = file.read(ctx.mem, path, 2048)
+        expect(source != null)
+        let original = image.load(path)
+        expect(original != null)
+        for tag in 1..9 {
+            for little in [true, false] {
+                let bytes = fixture.jpeg(ctx.mem, source, fixture.tiff(ctx.mem, tag, little))
+                let stored = image.decode(bytes.data, bytes.len)
+                let shown = image.decode_oriented(bytes.data, bytes.len, 19 * 17)
+                check(original, stored, 1)
+                check(original, shown, tag)
+                image.free(shown)
+                image.free(stored)
+            }
+        }
+        image.free(original)
+    }
+}
+
+fn unchanged(a: *mem.Arena, src: *mem.Buffer, info: *mem.Buffer, original: *image.Bitmap) {
+    let bytes = fixture.jpeg(a, src, info)
+    let shown = image.decode_oriented(bytes.data, bytes.len, image.MAX_PIXELS)
+    check(original, shown, 1)
+    image.free(shown)
+}
+
+// Ignore incomplete or invalid optional metadata without losing a decodable photograph.
+pub fn test_metadata(ctx: *Context) {
+    let path = "tests/data/baseline.jpg"
+    let src = file.read(ctx.mem, path, 2048)
+    expect(src != null)
+    let original = image.load(path)
+    let valid = fixture.tiff(ctx.mem, 6, true)
+    for size in 0..valid.len {
+        var part = *valid
+        part.len = size
+        unchanged(ctx.mem, src, &part, original)
+    }
+    for index in [0, 2, 4, 7, 10, 24, 26, 28, 32] {
+        let info = fixture.tiff(ctx.mem, 6, true)
+        info.data[index] = 255
+        unchanged(ctx.mem, src, info, original)
+    }
+    for tag in [0, 9, 65535] { unchanged(ctx.mem, src, fixture.tiff(ctx.mem, tag, false), original) }
+    image.free(original)
+}
+
+// An oriented still can outlive its bytes. No rotation changes the pixel budget or GIF playback.
+pub fn test_files(ctx: *Context) {
+    let path = to_c(ctx.mem, format(ctx.mem, f"{ctx.tmp}/사진.jpg"))
+    let a = mem.arena()
+    let source = file.read(a, "tests/data/scans.jpg", 2048)
+    expect(source != null)
+    let data = fixture.jpeg(a, source, fixture.tiff(a, 8, false))
+    expect(file.write_new(path, data.data, data.len))
+    let count = 19 * 17
+    rejected.bitmap(image.decode_oriented(data.data, data.len, count - 1))
+    rejected.sequence(image.open_bytes_oriented(data.data, data.len, count - 1))
+    let player = image.open_bytes_oriented(data.data, data.len, count)
+    mem.release(a)
+    rejected.bitmap(image.load_oriented(path, count - 1))
+    rejected.sequence(image.open_oriented(path, count - 1))
+    let stored = image.load(path)
+    let shown = image.load_oriented(path, count)
+    let opened = image.open_oriented(path, count)
+    expect(player != null && !player.has_next && opened != null && !opened.has_next)
+    expect_equal(image.working_bytes(player), 0)
+    check(stored, shown, 8)
+    check(stored, player.current, 8)
+    check(stored, opened.current, 8)
+    image.close(opened)
+    image.close(player)
+    image.free(shown)
+    image.free(stored)
+    let gif = image.open_oriented("tests/data/dispose.gif", 3)
+    expect(gif != null && gif.has_next && image.advance(gif))
+    expect_equal(gif.current.pixels[1] as i64, 255)
+    image.close(gif)
+}
+
+// Exercise fixed points and long cycles, including single rows and columns with transparent pixels.
+pub fn test_cycles(ctx: *Context) {
+    for h in [1, 2, 3, 4, 13, 19] {
+        for w in [1, 2, 3, 4, 13, 47] {
+            let n = 4 * h * w
+            var stored = image.Bitmap { width: w, height: h, pixels: mem.alloc(ctx.mem, n), arena: ctx.mem }
+            for i in 0..n { stored.pixels[i] = (i * 63 + i / 256) as u8 }
+            for tag in 1..9 {
+                var shown = stored
+                shown.pixels = mem.substring(ctx.mem, stored.pixels, n)
+                exif.apply(&shown, tag)
+                check(&stored, &shown, tag)
+            }
+        }
+    }
+}
+
+// Observe eXIf on either side of contiguous IDAT, preserving transparent RGB and chunk checks.
+pub fn test_png(ctx: *Context) {
+    let path = "tests/data/rgba-rows.png"
+    let src = file.read(ctx.mem, path, 2048)
+    let original = image.load(path)
+    expect(src != null && original != null)
+    for pos in [33, src.len - 12] {
+        let info = fixture.tiff(ctx.mem, 7, pos == 33)
+        let bytes = fixture.png(ctx.mem, src, info, pos)
+        rejected.bitmap(image.decode_oriented(bytes.data, bytes.len, 19))
+        let stored = image.decode(bytes.data, bytes.len)
+        let shown = image.decode_oriented(bytes.data, bytes.len, 20)
+        check(original, stored, 1)
+        check(original, shown, 7)
+        image.free(stored)
+        image.free(shown)
+        bytes.data[pos + 8] = 0
+        rejected.bitmap(image.decode_oriented(bytes.data, bytes.len, 20))
+    }
+    let split = fixture.png(ctx.mem, src, fixture.tiff(ctx.mem, 3, true), 60)
+    rejected.bitmap(image.decode_oriented(split.data, split.len, 20))
+    image.free(original)
+}
+
+// Accept both raw TIFF and Exif-prefixed WebP metadata, including an odd padded chunk.
+pub fn test_webp(ctx: *Context) {
+    let path = "tests/data/rgba.webp"
+    let src = file.read(ctx.mem, path, 2048)
+    let original = image.load(path)
+    expect(src != null && original != null)
+    for prefix in [true, false] {
+        let info = fixture.tiff(ctx.mem, 6, prefix)
+        if prefix { mem.push(info, 0) }
+        let bytes = fixture.webp(ctx.mem, src, info, prefix)
+        let shown = image.open_bytes_oriented(bytes.data, bytes.len, 4)
+        expect(shown != null && !shown.has_next)
+        check(original, shown.current, 6)
+        image.close(shown)
+        let stored = image.decode(bytes.data, bytes.len)
+        check(original, stored, 1)
+        image.free(stored)
+    }
+    image.free(original)
+}
+
+// Ignore other APP1 payloads, follow no thumbnail directory and respect an explicit first value.
+pub fn test_primary(ctx: *Context) {
+    let path = "tests/data/baseline.jpg"
+    let src = file.read(ctx.mem, path, 2048)
+    let original = image.load(path)
+    expect(src != null && original != null)
+    let turned = fixture.jpeg(ctx.mem, src, fixture.tiff(ctx.mem, 6, true))
+    let first = fixture.jpeg(ctx.mem, turned, fixture.tiff(ctx.mem, 1, false))
+    let shown = image.decode_oriented(first.data, first.len, image.MAX_PIXELS)
+    check(original, shown, 1)
+    image.free(shown)
+    first.data[6] = 'X'
+    let fallback = image.decode_oriented(first.data, first.len, image.MAX_PIXELS)
+    check(original, fallback, 6)
+    image.free(fallback)
+    let info = fixture.tiff(ctx.mem, 6, true)
+    info.data[24] = 0x13
+    info.data[36] = 40
+    let thumbnail = fixture.tiff(ctx.mem, 6, true)
+    mem.append(info, thumbnail.data + 10, thumbnail.len - 10)
+    unchanged(ctx.mem, src, info, original)
+    image.free(original)
+}
