@@ -1,5 +1,8 @@
+import "../testing/orientation.jhp" as fixture
+import std.file
+import std.string { to_c }
 import std.build { Context, program }
-import std.testing { expect_command, exact }
+import std.testing { expect_command, expect, exact }
 
 // Inspect a PNG from disk and report a missing input.
 pub fn test_info(ctx: *Context) {
@@ -15,4 +18,16 @@ pub fn test_pixel(ctx: *Context) {
     expect_command(ctx, [path], 1, exact(""), exact("usage: pixel FILE\n"))
     expect_command(ctx, [path, "tests/data/wide.png"], 2, exact(""),
         exact("Cannot load this file with a limit of 307200 pixels.\n"))
+}
+
+// The inspector reports stored dimensions unless display orientation is requested.
+pub fn test_orientation(ctx: *Context) {
+    let path = program(ctx, "examples/info.jhp", format(ctx.mem, f"{ctx.tmp}/info"))
+    let input = file.read(ctx.mem, "tests/data/baseline.jpg", 2048)
+    expect(input != null)
+    let data = fixture.jpeg(ctx.mem, input, fixture.tiff(ctx.mem, 6, false))
+    let photo = format(ctx.mem, f"{ctx.tmp}/camera.jpg")
+    expect(file.write_new(to_c(ctx.mem, photo), data.data, data.len))
+    expect_command(ctx, [path, photo], 0, exact("19 pixels wide\n17 pixels high\n"), exact(""))
+    expect_command(ctx, [path, "--oriented", photo], 0, exact("17 pixels wide\n19 pixels high\n"), exact(""))
 }

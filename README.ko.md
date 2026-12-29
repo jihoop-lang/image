@@ -48,6 +48,27 @@ fn main(argc: i64, argv: **u8) -> i64 {
 예를 들어 640 × 480 이미지를 읽으려면 307,200픽셀 이상을 허용해야 합니다.
 한도가 작으면 `null`을 반환합니다. 입력 크기와 가로·세로 제한도 그대로 적용됩니다.
 
+## 사진 방향 맞추기
+
+사진을 화면에 표시할 때는 `image.load_oriented(path, max_pixels)`나
+`image.decode_oriented(data, bytes, max_pixels)`를 사용하세요.
+JPEG의 EXIF 방향을 적용한 비트맵을 반환합니다. 예를 들어 19 × 17 사진을
+시계 방향으로 90도 돌리라는 정보가 있으면 17 × 19로 읽습니다.
+두 방향 모두 323픽셀이면 충분합니다. 저장된 픽셀 순서가 필요하면 기존의
+`load`나 `decode`를 사용하세요.
+
+GIF도 재생하는 뷰어라면 `image.open_oriented(path, max_pixels)`나
+`image.open_bytes_oriented(data, bytes, max_pixels)`를 사용하세요.
+크기는 `s.current`에서 읽고, 다 쓰면 `image.close(s)`를 호출합니다.
+GIF의 재생 간격과 프레임 순서는 그대로 유지됩니다.
+
+직접 찍은 사진으로 방향을 적용하기 전후의 크기를 비교해 보세요.
+
+```sh
+jihoop run examples/info.jhp -- photo.jpg
+jihoop run examples/info.jhp -- --oriented photo.jpg
+```
+
 ## GIF 재생
 
 `image.load`와 `image.decode`는 첫 프레임을 반환합니다. 재생하려면
@@ -85,9 +106,10 @@ GIF 프레임 처리 방식과 Netscape 반복 횟수, 무한 반복을 지원�
 | GIF | 애니메이션, 지역·전역 팔레트, 투명도, 인터레이스 |
 | WebP | 정지 무손실 VP8L, 접두 코드 그룹 최대 4096개 |
 
-입력은 최대 64 MiB이며 가로와 세로는 각각 8192픽셀까지 허용합니다. 저장된
-방향으로 한 장을 읽습니다. EXIF 회전, ICC 프로파일, 감마 보정은 적용하지
-않습니다. JPEG는 반올림과 색차 보간 방식에 따라 픽셀 값이 조금씩 달라질 수
+입력은 최대 64 MiB이며 가로와 세로는 각각 8192픽셀까지 허용합니다.
+기본 함수는 저장된 방향을 유지합니다. 방향을 맞추는 함수는 EXIF의
+반전과 회전을 적용합니다. ICC 프로파일과 감마 보정은 지원하지 않습니다.
+JPEG는 반올림과 색차 보간 방식에 따라 픽셀 값이 조금씩 달라질 수
 있습니다. 손실 WebP와 애니메이션 WebP, AVIF는 지원하지 않습니다.
 
 ## 변경 사항 확인

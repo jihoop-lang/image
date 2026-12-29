@@ -1,0 +1,39 @@
+// Build metadata around existing pixel fixtures. The first IFD starts
+// after padding and the orientation is its second entry.
+import std.arena { Arena, Buffer, append, buffer, push }
+
+fn number(b: *Buffer, value: i64, width: i64, little: bool) {
+    for i in 0..width {
+        let byte = if little { i } else { width - 1 - i }
+        push(b, (value >> (8 * byte)) & 255)
+    }
+}
+
+pub fn tiff(a: *Arena, tag: i64, little: bool) -> *Buffer {
+    let b = buffer(a)
+    append(b, if little { "II" } else { "MM" }, 2)
+    number(b, 42, 2, little)
+    number(b, 10, 4, little)
+    number(b, 0, 2, little)
+    number(b, 2, 2, little)
+    for id in [0x0103, 0x0112] {
+        number(b, id, 2, little)
+        number(b, 3, 2, little)
+        number(b, 1, 4, little)
+        number(b, if id == 0x0112 { tag } else { 1 }, 2, little)
+        number(b, 0, 2, little)
+    }
+    number(b, 0, 4, little)
+    b
+}
+
+pub fn jpeg(a: *Arena, src: *Buffer, info: *Buffer) -> *Buffer {
+    let b = buffer(a)
+    append(b, src.data, 2)
+    append(b, "\xff\xe1", 2)
+    number(b, info.len + 8, 2, false)
+    append(b, "Exif\0\0", 6)
+    append(b, info.data, info.len)
+    append(b, src.data + 2, src.len - 2)
+    b
+}

@@ -8,6 +8,7 @@ import "src/gif.jhp" as animation
 import "src/bmp.jhp" { bmp }
 import "src/qoi.jhp" { qoi }
 import "src/jpeg/mod.jhp" { jpeg }
+import "src/orientation.jhp" as exif
 
 pub const FILE_LIMIT = 67108864
 
@@ -19,7 +20,7 @@ fn gif(data: *u8) -> bool {
     equal_bytes(data, "GIF87a", 6) || equal_bytes(data, "GIF89a", 6)
 }
 
-fn read_pixels(b: *Bitmap, a: *mem.Arena, data: *u8, bytes: i64, limit: i64) -> bool {
+fn read_pixels(b: *Bitmap, a: *mem.Arena, data: *u8, bytes: i64, limit: i64, tag: *i64) -> bool {
     if equal_bytes(data, "\x89PNG\r\n\x1a\n", 8) { return png(b, a, data, bytes, limit) }
     if equal_bytes(data, "RIFF", 4) { return webp(b, a, data, bytes, limit) }
     if gif(data) {
@@ -28,7 +29,7 @@ fn read_pixels(b: *Bitmap, a: *mem.Arena, data: *u8, bytes: i64, limit: i64) -> 
     }
     if equal_bytes(data, "BM", 2) { return bmp(b, data, bytes, limit) }
     if equal_bytes(data, "qoif", 4) { return qoi(b, data, bytes, limit) }
-    if data[0] == 255 && data[1] == 216 { return jpeg(b, a, data, bytes, limit) }
+    if data[0] == 255 && data[1] == 216 { return jpeg(b, a, data, bytes, limit, tag) }
     false
 }
 
@@ -39,26 +40,45 @@ fn bitmap() -> *Bitmap {
     b
 }
 
-pub fn decode_limited(data: *u8, bytes: i64, max_pixels: i64) -> *Bitmap {
+fn decode_bitmap(data: *u8, bytes: i64, max_pixels: i64, oriented: bool) -> *Bitmap {
     if data == null || bytes < 8 || bytes > FILE_LIMIT || max_pixels < 1 { return null }
     let b = bitmap()
     let scratch = mem.arena()
-    let ok = read_pixels(b, scratch, data, bytes, max_pixels)
+    var tag = 0
+    let ok = read_pixels(b, scratch, data, bytes, max_pixels, if oriented { &tag } else { null })
     mem.release(scratch)
     if !ok { free(b); return null }
+    exif.apply(b, tag)
     b
+}
+
+pub fn decode_limited(data: *u8, bytes: i64, max_pixels: i64) -> *Bitmap {
+    decode_bitmap(data, bytes, max_pixels, false)
+}
+
+// Decode for display, including any EXIF reflection or rotation.
+pub fn decode_oriented(data: *u8, bytes: i64, max_pixels: i64) -> *Bitmap {
+    decode_bitmap(data, bytes, max_pixels, true)
 }
 
 pub fn decode(data: *u8, bytes: i64) -> *Bitmap { decode_limited(data, bytes, MAX_PIXELS) }
 
 // Apply the same decoded pixel budget as decode_limited to a file.
-pub fn load_limited(path: *u8, max_pixels: i64) -> *Bitmap {
+fn load_bitmap(path: *u8, max_pixels: i64, oriented: bool) -> *Bitmap {
     if path == null || max_pixels < 1 { return null }
     let a = mem.arena()
     let input = file.read(a, path, FILE_LIMIT)
-    let b = if input == null { null } else { decode_limited(input.data, input.len, max_pixels) }
+    let b = if input == null { null } else { decode_bitmap(input.data, input.len, max_pixels, oriented) }
     mem.release(a)
     b
+}
+
+pub fn load_limited(path: *u8, max_pixels: i64) -> *Bitmap {
+    load_bitmap(path, max_pixels, false)
+}
+
+pub fn load_oriented(path: *u8, max_pixels: i64) -> *Bitmap {
+    load_bitmap(path, max_pixels, true)
 }
 
 pub fn load(path: *u8) -> *Bitmap { load_limited(path, MAX_PIXELS) }
@@ -117,25 +137,41 @@ fn animated(a: *mem.Arena, data: *u8, bytes: i64, limit: i64) -> *Sequence {
 
 // Only GIF descriptors borrow input bytes while playing. Keep a private
 // copy for these so callers can recycle even a fragmented transfer buffer.
-pub fn open_bytes(data: *u8, bytes: i64, max_pixels: i64) -> *Sequence {
+fn sequence_bytes(data: *u8, bytes: i64, max_pixels: i64, oriented: bool) -> *Sequence {
     if data == null || bytes < 8 || bytes > FILE_LIMIT || max_pixels < 1 { return null }
     if gif(data) {
         let a = mem.arena()
         return animated(a, mem.substring(a, data, bytes), bytes, max_pixels)
     }
-    still(decode_limited(data, bytes, max_pixels), 0)
+    still(decode_bitmap(data, bytes, max_pixels, oriented), 0)
+}
+
+pub fn open_bytes(data: *u8, bytes: i64, max_pixels: i64) -> *Sequence {
+    sequence_bytes(data, bytes, max_pixels, false)
+}
+
+pub fn open_bytes_oriented(data: *u8, bytes: i64, max_pixels: i64) -> *Sequence {
+    sequence_bytes(data, bytes, max_pixels, true)
 }
 
 // An animated GIF retains the file arena so frame descriptors stay valid.
-pub fn open_limited(path: *u8, max_pixels: i64) -> *Sequence {
+fn sequence_file(path: *u8, max_pixels: i64, oriented: bool) -> *Sequence {
     if path == null || max_pixels < 1 { return null }
     let a = mem.arena()
     let input = file.read(a, path, FILE_LIMIT)
     if input == null { mem.release(a); return null }
     if input.len >= 8 && gif(input.data) { return animated(a, input.data, input.len, max_pixels) }
-    let s = open_bytes(input.data, input.len, max_pixels)
+    let s = sequence_bytes(input.data, input.len, max_pixels, oriented)
     mem.release(a)
     s
+}
+
+pub fn open_limited(path: *u8, max_pixels: i64) -> *Sequence {
+    sequence_file(path, max_pixels, false)
+}
+
+pub fn open_oriented(path: *u8, max_pixels: i64) -> *Sequence {
+    sequence_file(path, max_pixels, true)
 }
 
 pub fn open(path: *u8) -> *Sequence { open_limited(path, MAX_PIXELS) }

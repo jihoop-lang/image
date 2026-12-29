@@ -43,6 +43,27 @@ The decoder checks the area before allocating the raster or expanding
 image data. For example, a 640 × 480 image needs at least 307,200 pixels.
 A smaller budget returns `null`. The input and per-axis limits still apply.
 
+## Display a photograph
+
+For a viewer, use `image.load_oriented(path, max_pixels)` or
+`image.decode_oriented(data, bytes, max_pixels)`. They apply the JPEG's
+EXIF orientation before returning the bitmap. For example, a 19 × 17
+image marked for a clockwise quarter turn becomes 17 × 19. The same
+323-pixel limit covers both. Keep using `load` or `decode` when you need
+the pixels in stored order.
+
+A viewer that also plays GIFs can use `image.open_oriented(path, max_pixels)`
+or `image.open_bytes_oriented(data, bytes, max_pixels)`. Read dimensions
+from `s.current` and call `image.close(s)` when done. GIF timing and frame
+order stay the same.
+
+Compare the dimensions of your own photo with the inspector.
+
+```sh
+jihoop run examples/info.jhp -- photo.jpg
+jihoop run examples/info.jhp -- --oriented photo.jpg
+```
+
 ## Find a pixel
 
 Download the [sample PNG](@/rgba.png) or open `tests/data/rgba.png`. For coordinates inside the bitmap, the red channel starts at `4 * (y * b.width + x)`. Add 1, 2 or 3 to read green, blue or alpha. At (1, 0), the alpha byte is at offset 7. It is 128, while green remains 255.

@@ -49,6 +49,27 @@ The decoder checks the area before allocating the raster or expanding
 image data. For example, a 640 × 480 image needs at least 307,200 pixels.
 A smaller budget returns `null`. The input and per-axis limits still apply.
 
+## Display a photograph
+
+For a viewer, use `image.load_oriented(path, max_pixels)` or
+`image.decode_oriented(data, bytes, max_pixels)`. They apply the JPEG's
+EXIF orientation before returning the bitmap. For example, a 19 × 17
+image marked for a clockwise quarter turn becomes 17 × 19. The same
+323-pixel limit covers both. Keep using `load` or `decode` when you need
+the pixels in stored order.
+
+A viewer that also plays GIFs can use `image.open_oriented(path, max_pixels)`
+or `image.open_bytes_oriented(data, bytes, max_pixels)`. Read dimensions
+from `s.current` and call `image.close(s)` when done. GIF timing and frame
+order stay the same.
+
+Compare the dimensions of your own photo with the inspector.
+
+```sh
+jihoop run examples/info.jhp -- photo.jpg
+jihoop run examples/info.jhp -- --oriented photo.jpg
+```
+
 ## Play a GIF
 
 `image.load` and `image.decode` return the first frame. For playback,
@@ -86,9 +107,10 @@ allocator overhead and any texture uploaded by the caller.
 | GIF | Animation, local and global palettes, transparency and interlacing |
 | WebP | Static lossless VP8L, up to 4096 prefix groups |
 
-Inputs are limited to 64 MiB and 8192 pixels per axis. The single-image API returns one
-raster in stored orientation. It does not apply EXIF rotation, ICC profiles
-or gamma correction. JPEG rounding and chroma interpolation can differ
+Inputs are limited to 64 MiB and 8192 pixels per axis. By default the
+decoder keeps the stored orientation. The oriented functions also handle
+EXIF reflections and rotations. ICC profiles and gamma correction are
+unsupported. JPEG rounding and chroma interpolation can differ
 slightly between decoders. Lossy WebP, animated WebP and AVIF are unsupported.
 
 ## Check a change

@@ -9,10 +9,24 @@
 | GIF | Animation, local and global palettes, transparency and interlacing |
 | WebP | Static lossless VP8L, up to 4096 prefix groups |
 
-Inputs are limited to 64 MiB and 8192 pixels per axis. The single-image API returns one
-raster in stored orientation. It does not apply EXIF rotation, ICC profiles
-or gamma correction. JPEG rounding and chroma interpolation can differ
+Inputs are limited to 64 MiB and 8192 pixels per axis. By default the
+decoder keeps the stored orientation. The oriented functions also handle
+EXIF reflections and rotations. ICC profiles and gamma correction are
+unsupported. JPEG rounding and chroma interpolation can differ
 slightly between decoders. Lossy WebP, animated WebP and AVIF are unsupported.
+
+## EXIF orientation
+
+The oriented functions read the first valid orientation from a JPEG APP1
+Exif segment. They accept either TIFF byte order and all eight values of
+the Orientation tag in the main image directory (IFD0). Missing or invalid
+orientation data leaves the pixels in stored order. The decoder ignores
+thumbnail directories.
+
+Reflections and half turns use constant extra space. A transpose, including
+a quarter turn, uses a temporary bit per pixel. No second bitmap is needed.
+Run `jihoop test orientation/jpeg orientation/cycles` to compare the displayed
+pixels with the stored ones.
 
 ## PNG working memory
 
