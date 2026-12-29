@@ -69,3 +69,41 @@ jihoop run examples/info.jhp -- --oriented photo.jpg
 [예제 PNG](@/rgba.png)를 받거나 `tests/data/rgba.png`를 여세요. 비트맵 안의 좌표에서 빨간색은 `4 * (y * b.width + x)` 위치에 있습니다. 여기에 1, 2, 3을 더하면 각각 초록색, 파란색, 알파 값의 위치입니다. (1, 0)의 알파 값은 오프셋 7에서 읽습니다. 알파는 128이고 초록색은 255로 유지됩니다.
 
 ![RGBA8](@/pixels.svg)
+
+## 프레임 저장하기
+
+`image.load`로 읽은 비트맵이나 `s.current`처럼 빌린 프레임을
+`image.encode_png(a, b)`에 전달하세요. 결과는 `a`에 속한
+`*std.arena.Buffer`입니다. PNG를 쓰기 전에 원본 비트맵을 해제하거나
+다음 프레임으로 넘어가도 됩니다. 아레나는 쓰기가 끝난 뒤에 해제하세요.
+
+```jihoop
+import image
+import std.arena as mem
+import std.file
+
+fn main(argc: i64, argv: **u8) -> i64 {
+    if argc != 3 { return 1 }
+    let b = image.load(argv[1])
+    if b == null { return 2 }
+    let a = mem.arena()
+    let png = image.encode_png(a, b)
+    image.free(b)
+    let saved = png != null && file.write_new(argv[2], png.data, png.len)
+    mem.release(a)
+    if saved { 0 } else { 3 }
+}
+```
+
+비트맵이나 픽셀이 없거나 크기가 유효하지 않거나 인코딩한 파일이 64 MiB를
+넘으면 `encode_png`는 `null`을 반환합니다. 비트맵을 직접 구성할 때는
+최소 `width * height * 4`바이트를 읽을 수 있는 RGBA8 버퍼를 전달하세요.
+`file.write_new`는 기존 파일을 덮어쓰지 않습니다.
+
+이 저장소에서 변환기로 GIF의 첫 프레임을 저장해 보세요.
+
+```sh
+jihoop build convert
+out/to-png tests/data/dispose.gif out/first.png
+jihoop run examples/info.jhp -- out/first.png
+```

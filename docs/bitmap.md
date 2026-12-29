@@ -69,3 +69,41 @@ jihoop run examples/info.jhp -- --oriented photo.jpg
 Download the [sample PNG](@/rgba.png) or open `tests/data/rgba.png`. For coordinates inside the bitmap, the red channel starts at `4 * (y * b.width + x)`. Add 1, 2 or 3 to read green, blue or alpha. At (1, 0), the alpha byte is at offset 7. It is 128, while green remains 255.
 
 ![RGBA8](@/pixels.svg)
+
+## Save a frame
+
+Use `image.encode_png(a, b)` with a bitmap from `image.load` or a borrowed
+frame such as `s.current`. The result is a `*std.arena.Buffer` owned by
+`a`. You can release the original bitmap or advance the sequence before
+writing the PNG. Keep the arena alive until the write finishes.
+
+```jihoop
+import image
+import std.arena as mem
+import std.file
+
+fn main(argc: i64, argv: **u8) -> i64 {
+    if argc != 3 { return 1 }
+    let b = image.load(argv[1])
+    if b == null { return 2 }
+    let a = mem.arena()
+    let png = image.encode_png(a, b)
+    image.free(b)
+    let saved = png != null && file.write_new(argv[2], png.data, png.len)
+    mem.release(a)
+    if saved { 0 } else { 3 }
+}
+```
+
+`encode_png` returns `null` for a missing bitmap, missing pixels, invalid
+dimensions or an encoded file larger than 64 MiB. For a bitmap you assemble
+yourself, provide at least `width * height * 4` readable RGBA8 bytes.
+`file.write_new` refuses to replace an existing file.
+
+From the image checkout, try the converter on a GIF's first frame.
+
+```sh
+jihoop build convert
+out/to-png tests/data/dispose.gif out/first.png
+jihoop run examples/info.jhp -- out/first.png
+```

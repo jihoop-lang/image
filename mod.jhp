@@ -2,6 +2,7 @@ import std.arena as mem
 import std.bytes { equal_bytes }
 import std.file
 pub import "src/bitmap.jhp" { Bitmap, MAX_PIXELS }
+import "src/encode_png.jhp" as writer
 import "src/png.jhp" { png }
 import "src/webp/mod.jhp" { webp }
 import "src/gif.jhp" as animation
@@ -11,6 +12,11 @@ import "src/jpeg/mod.jhp" { jpeg }
 import "src/orientation.jhp" as exif
 
 pub const FILE_LIMIT = 67108864
+
+// Encode one borrowed bitmap. The returned bytes are owned by a.
+pub fn encode_png(a: *mem.Arena, b: *Bitmap) -> *mem.Buffer {
+    writer.encode(a, b, FILE_LIMIT)
+}
 
 pub fn free(b: *Bitmap) {
     if b != null { mem.release(b.arena) }
