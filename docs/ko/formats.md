@@ -33,9 +33,11 @@ RGBA 채널 값을 확인할 수 있습니다.
 
 인코더는 행마다 필터를 선택합니다. 필터를 적용한 전체 행, 채널 변환용 두 행,
 zlib 스트림을 위한 임시 버퍼를 사용합니다. 서명과 청크 헤더를 포함한 출력
-크기는 64 MiB까지입니다. 원본 비트맵과 인코딩한 바이트는 따로 해제할 수 있습니다.
+크기는 64 MiB까지입니다. 필터를 적용한 행이 잘 압축되면 이보다 큰 비트맵도 저장할
+수 있습니다. 한도를 넘으면 호출자의 아레나에 불완전한 결과를 남기지 않고
+`null`을 반환합니다. 원본 비트맵과 인코딩한 바이트는 따로 해제할 수 있습니다.
 
-`jihoop test encode/channels encode/filters encode/limits`로 색상 형식과
+`jihoop test encode/channels encode/filters encode/limits encode/compressed`로 색상 형식과
 다섯 가지 필터, 파일 크기 제한을 확인할 수 있습니다.
 
 ## 압축된 BMP

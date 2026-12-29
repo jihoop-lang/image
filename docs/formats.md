@@ -33,11 +33,13 @@ sample values and row order. Metadata and animation are left out.
 
 The encoder chooses a filter for each row. Its temporary buffers include
 the filtered rows, two packing rows and a zlib stream. The output is
-limited to 64 MiB including the signature and chunk headers. The original
-bitmap and encoded bytes have independent lifetimes.
+limited to 64 MiB including the signature and chunk headers. A larger
+bitmap can fit when the filtered rows compress well. An oversized file
+returns `null` without leaving a partial buffer in the caller's arena.
+The original bitmap and encoded bytes have independent lifetimes.
 
-Run `jihoop test encode/channels encode/filters encode/limits` to check
-color types, all five filters and the file size limit.
+Run `jihoop test encode/channels encode/filters encode/limits encode/compressed`
+to check color types, all five filters and the file size limit.
 
 ## Compressed BMP
 

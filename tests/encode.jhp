@@ -136,6 +136,28 @@ pub fn test_limits() {
     mem.release(a)
 }
 
+// Fit a repeated RGBA frame into a budget smaller than its uncompressed rows.
+pub fn test_compressed(ctx: *Context) {
+    let a = ctx.mem
+    var b = bitmap(a, 512, 64)
+    for i in 0..(b.width * b.height) {
+        let p = b.pixels + 4 * i
+        p[0] = i as u8
+        p[1] = (i >> 2) as u8
+        p[2] = 70
+        p[3] = 128
+    }
+    let png = writer.encode(a, &b, 8192)
+    expect(png != null && png.len <= 8192)
+    let decoded = image.decode(png.data, png.len)
+    expect(decoded != null && decoded.width == b.width && decoded.height == b.height)
+    expect(equal_bytes(b.pixels, decoded.pixels, b.width * b.height * 4))
+    image.free(decoded)
+    let exact_fit = writer.encode(a, &b, png.len)
+    expect(exact_fit != null && exact_fit.len == png.len && equal_bytes(exact_fit.data, png.data, png.len))
+    expect(writer.encode(a, &b, png.len - 1) == null)
+}
+
 // The converter writes the GIF's first frame and never replaces an existing file.
 pub fn test_convert(ctx: *Context) {
     let tool = program(ctx, "examples/to_png.jhp", format(ctx.mem, f"{ctx.tmp}/to-png"))
