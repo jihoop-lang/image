@@ -1,20 +1,55 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 344">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 344" role="img" aria-labelledby="title" aria-describedby="values">
+  <title id="title">Four pixels and their RGBA8 bytes</title>
+  <desc id="values">Hexadecimal bytes by pixel coordinate (x,y).
+    (0,0) FF 00 00 FF
+    (1,0) 00 FF 00 80
+    (0,1) 00 00 FF 00
+    (1,1) 1E 3C 5A FF
+  </desc>
   <defs>
     <pattern id="alpha" width="24" height="24" patternUnits="userSpaceOnUse">
       <rect width="24" height="24" fill="#fff"/>
       <path fill="#dcdedc" d="M0 0h12v12H0zM12 12h12v12H12z"/>
     </pattern>
+    <path id="coords" d="M8-15Q2-6 8 2M32-1l-1 4M55-15q6 9 0 17"/>
+    <path id="zero" d="M4.5-15Q0-15 0-7.5T4.5 0T9-7.5T4.5-15ZM1-2l7-11"/>
+    <path id="one" d="M1-12l4-3V0M1 0h8"/>
+    <path id="eight" d="M4.5-8C-1-8-1-15 4.5-15S10-8 4.5-8C-1.5-8-1.5 0 4.5 0S10.5-8 4.5-8"/>
+    <g id="zeros"><use href="#zero"/><use href="#zero" x="13"/></g>
+    <path id="ff" d="M0 0v-15h8M0-8h7M13 0v-15h8M13-8h7"/>
+    <path id="a" d="M0 0l5-15 5 15M2-5h6"/>
   </defs>
   <rect width="640" height="344" fill="#192532"/>
   <rect x="40" y="44" width="256" height="256" fill="url(#alpha)"/>
   <path fill="red" d="M40 44h128v128H40z"/>
   <path fill="lime" fill-opacity=".502" d="M168 44h128v128H168z"/>
   <path fill="#1e3c5a" d="M168 172h128v128H168z"/>
-  <g fill="#fffdf7" font-family="monospace" font-size="21">
-    <text x="334" y="82" fill="#ffcc83"> x,y  ·   RGBA8</text>
-    <text x="330" y="132">(0,0)   FF 00 00 FF</text>
-    <text x="330" y="174">(1,0)   00 FF 00 80</text>
-    <text x="330" y="216">(0,1)   00 00 FF 00</text>
-    <text x="330" y="258">(1,1)   1E 3C 5A FF</text>
+  <g fill="none" stroke="#fffdf7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(330 82)" stroke="#ffcc83">
+      <path d="M6-11l8 11M14-11L6 0M24-1l-1 4M31-11l4 11M40-11l-5 13q-1 3-4 2M61-8v1"/>
+      <path d="M82 0v-15h4q8 0 1 8h-5M86-7l5 7M103-14c-11-6-12 20 0 13v-6h-4"/>
+      <path d="M108 0v-15h4c6 0 6 7 0 7h-4 4c7 0 7 8 0 8z"/>
+      <use href="#a" x="119"/><use href="#eight" x="132"/>
+    </g>
+    <g transform="translate(330 132)">
+      <use href="#coords"/><use href="#zero" x="14"/><use href="#zero" x="39"/>
+      <use href="#ff" x="78"/><use href="#zeros" x="116"/><use href="#zeros" x="154"/><use href="#ff" x="192"/>
+    </g>
+    <g transform="translate(330 174)">
+      <use href="#coords"/><use href="#one" x="14"/><use href="#zero" x="39"/>
+      <use href="#zeros" x="78"/><use href="#ff" x="116"/><use href="#zeros" x="154"/>
+      <use href="#eight" x="192"/><use href="#zero" x="205"/>
+    </g>
+    <g transform="translate(330 216)">
+      <use href="#coords"/><use href="#zero" x="14"/><use href="#one" x="39"/>
+      <use href="#zeros" x="78"/><use href="#zeros" x="116"/><use href="#ff" x="154"/><use href="#zeros" x="192"/>
+    </g>
+    <g transform="translate(330 258)">
+      <use href="#coords"/><use href="#one" x="14"/><use href="#one" x="39"/>
+      <use href="#one" x="78"/><path d="M99-15h-8V0h8M91-8h7"/>
+      <path d="M116-14c10-5 11 6 3 6 9 0 8 12-3 7M137-14c-11-6-11 19 0 13"/>
+      <path d="M162-15h-7l-1 7c12-4 11 11 0 7"/>
+      <use href="#a" x="166"/><use href="#ff" x="192"/>
+    </g>
   </g>
 </svg>
