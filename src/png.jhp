@@ -1,6 +1,7 @@
 import std.arena as mem
 import std.bytes { copy_bytes, equal_bytes }
 import compress
+import "orientation.jhp" as exif
 import "bitmap.jhp" { Bitmap, dimensions, allocate, allocate_filtered, be16, be32 }
 
 struct Header {
@@ -171,7 +172,7 @@ fn idat_bytes(a: *mem.Arena, first: *u8, total: i64) -> *u8 {
     bytes
 }
 
-pub fn png(b: *Bitmap, a: *mem.Arena, data: *u8, size: i64, limit: i64) -> bool {
+pub fn png(b: *Bitmap, a: *mem.Arena, data: *u8, size: i64, limit: i64, orientation: *i64) -> bool {
     var h = zeroed(Header)
     var at = 8
     var first: *u8 = null
@@ -216,6 +217,9 @@ pub fn png(b: *Bitmap, a: *mem.Arena, data: *u8, size: i64, limit: i64) -> bool 
             h.transparent = len
         } else {
             if (tag[0] as i64 & 32) == 0 { return false }
+            if orientation != null && *orientation == 0 && equal_bytes(tag, "eXIf", 4) {
+                *orientation = exif.tiff(p, len)
+            }
             if started { ended = true }
         }
         at += len + 12

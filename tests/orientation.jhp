@@ -132,3 +132,72 @@ pub fn test_cycles(ctx: *Context) {
         }
     }
 }
+
+// Observe eXIf on either side of contiguous IDAT, preserving transparent RGB and chunk checks.
+pub fn test_png(ctx: *Context) {
+    let path = "tests/data/rgba-rows.png"
+    let src = file.read(ctx.mem, path, 2048)
+    let original = image.load(path)
+    expect(src != null && original != null)
+    for pos in [33, src.len - 12] {
+        let info = fixture.tiff(ctx.mem, 7, pos == 33)
+        let bytes = fixture.png(ctx.mem, src, info, pos)
+        rejected.bitmap(image.decode_oriented(bytes.data, bytes.len, 19))
+        let stored = image.decode(bytes.data, bytes.len)
+        let shown = image.decode_oriented(bytes.data, bytes.len, 20)
+        check(original, stored, 1)
+        check(original, shown, 7)
+        image.free(stored)
+        image.free(shown)
+        bytes.data[pos + 8] = 0
+        rejected.bitmap(image.decode_oriented(bytes.data, bytes.len, 20))
+    }
+    let split = fixture.png(ctx.mem, src, fixture.tiff(ctx.mem, 3, true), 60)
+    rejected.bitmap(image.decode_oriented(split.data, split.len, 20))
+    image.free(original)
+}
+
+// Accept both raw TIFF and Exif-prefixed WebP metadata, including an odd padded chunk.
+pub fn test_webp(ctx: *Context) {
+    let path = "tests/data/rgba.webp"
+    let src = file.read(ctx.mem, path, 2048)
+    let original = image.load(path)
+    expect(src != null && original != null)
+    for prefix in [true, false] {
+        let info = fixture.tiff(ctx.mem, 6, prefix)
+        if prefix { mem.push(info, 0) }
+        let bytes = fixture.webp(ctx.mem, src, info, prefix)
+        let shown = image.open_bytes_oriented(bytes.data, bytes.len, 4)
+        expect(shown != null && !shown.has_next)
+        check(original, shown.current, 6)
+        image.close(shown)
+        let stored = image.decode(bytes.data, bytes.len)
+        check(original, stored, 1)
+        image.free(stored)
+    }
+    image.free(original)
+}
+
+// Ignore other APP1 payloads, follow no thumbnail directory and respect an explicit first value.
+pub fn test_primary(ctx: *Context) {
+    let path = "tests/data/baseline.jpg"
+    let src = file.read(ctx.mem, path, 2048)
+    let original = image.load(path)
+    expect(src != null && original != null)
+    let turned = fixture.jpeg(ctx.mem, src, fixture.tiff(ctx.mem, 6, true))
+    let first = fixture.jpeg(ctx.mem, turned, fixture.tiff(ctx.mem, 1, false))
+    let shown = image.decode_oriented(first.data, first.len, image.MAX_PIXELS)
+    check(original, shown, 1)
+    image.free(shown)
+    first.data[6] = 'X'
+    let fallback = image.decode_oriented(first.data, first.len, image.MAX_PIXELS)
+    check(original, fallback, 6)
+    image.free(fallback)
+    let info = fixture.tiff(ctx.mem, 6, true)
+    info.data[24] = 0x13
+    info.data[36] = 40
+    let thumbnail = fixture.tiff(ctx.mem, 6, true)
+    mem.append(info, thumbnail.data + 10, thumbnail.len - 10)
+    unchanged(ctx.mem, src, info, original)
+    image.free(original)
+}

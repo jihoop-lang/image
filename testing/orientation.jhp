@@ -1,5 +1,6 @@
 // Build metadata around existing pixel fixtures. The first IFD starts
 // after padding and the orientation is its second entry.
+import compress
 import std.arena { Arena, Buffer, append, buffer, push }
 
 fn number(b: *Buffer, value: i64, width: i64, little: bool) {
@@ -35,5 +36,37 @@ pub fn jpeg(a: *Arena, src: *Buffer, info: *Buffer) -> *Buffer {
     append(b, "Exif\0\0", 6)
     append(b, info.data, info.len)
     append(b, src.data + 2, src.len - 2)
+    b
+}
+
+// Insert a PNG ancillary chunk at a known boundary in a fixture.
+pub fn png(a: *Arena, src: *Buffer, info: *Buffer, at: i64) -> *Buffer {
+    let b = buffer(a)
+    append(b, src.data, at)
+    number(b, info.len, 4, false)
+    append(b, "eXIf", 4)
+    append(b, info.data, info.len)
+    number(b, compress.crc32(b.data + at + 4, info.len + 4), 4, false)
+    append(b, src.data + at, src.len - at)
+    b
+}
+
+// Extend the 2 x 2 lossless RGBA fixture with an EXIF chunk.
+pub fn webp(a: *Arena, src: *Buffer, info: *Buffer, prefix: bool) -> *Buffer {
+    let b = buffer(a)
+    let n = info.len + (if prefix { 6 } else { 0 })
+    append(b, "RIFF", 4)
+    number(b, src.len - 8 + 18 + 8 + n + (n & 1), 4, true)
+    append(b, "WEBPVP8X", 8)
+    number(b, 10, 4, true)
+    number(b, 0x18, 4, true)
+    number(b, 1, 3, true)
+    number(b, 1, 3, true)
+    append(b, src.data + 12, src.len - 12)
+    append(b, "EXIF", 4)
+    number(b, n, 4, true)
+    if prefix { append(b, "Exif\0\0", 6) }
+    append(b, info.data, info.len)
+    if (n & 1) != 0 { push(b, 0) }
     b
 }

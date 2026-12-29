@@ -1,10 +1,16 @@
 // EXIF Orientation belongs to IFD0. Other directories describe thumbnails
 // or camera details. Never follow their offsets or borrow the input.
 import std.arena as mem
+import std.bytes { equal_bytes }
 import "bitmap.jhp" { Bitmap, be16, be32, le16, le32 }
 
 fn short(p: *u8, little: bool) -> i64 { if little { le16(p) } else { be16(p) } }
 fn long(p: *u8, little: bool) -> i64 { if little { le32(p) } else { be32(p) } }
+
+// JPEG APP1 requires this identifier. WebP writers use either form.
+pub fn prefixed(data: *u8, size: i64) -> bool {
+    size >= 6 && equal_bytes(data, "Exif\0\0", 6)
+}
 
 // Zero means missing or unusable metadata. An explicit 1 means the stored
 // raster is already upright. A single SHORT value fits inside its entry.

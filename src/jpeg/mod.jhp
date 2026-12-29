@@ -106,7 +106,7 @@ pub fn jpeg(b: *Bitmap, a: *mem.Arena, data: *u8, size: i64, limit: i64, tag: *i
             if used < 0 { return false }
             at += used
         } else if marker >= 224 && marker <= 239 {
-            if marker == 225 && tag != null && *tag == 0 && n >= 6 && equal_bytes(p, "Exif\0\0", 6) {
+            if marker == 225 && tag != null && *tag == 0 && exif.prefixed(p, n) {
                 *tag = exif.tiff(p + 6, n - 6)
             }
             if marker == 238 && n >= 12 && equal_bytes(p, "Adobe", 5) { f.adobe = p[11] as i64 }

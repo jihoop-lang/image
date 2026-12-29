@@ -46,8 +46,8 @@ A smaller budget returns `null`. The input and per-axis limits still apply.
 ## Display a photograph
 
 For a viewer, use `image.load_oriented(path, max_pixels)` or
-`image.decode_oriented(data, bytes, max_pixels)`. They apply the JPEG's
-EXIF orientation before returning the bitmap. For example, a 19 × 17
+`image.decode_oriented(data, bytes, max_pixels)`. They apply EXIF orientation
+in JPEG, PNG and lossless WebP before returning the bitmap. A 19 × 17
 image marked for a clockwise quarter turn becomes 17 × 19. The same
 323-pixel limit covers both. Keep using `load` or `decode` when you need
 the pixels in stored order.

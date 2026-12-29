@@ -46,7 +46,8 @@ fn main(argc: i64, argv: **u8) -> i64 {
 
 사진을 화면에 표시할 때는 `image.load_oriented(path, max_pixels)`나
 `image.decode_oriented(data, bytes, max_pixels)`를 사용하세요.
-JPEG의 EXIF 방향을 적용한 비트맵을 반환합니다. 예를 들어 19 × 17 사진을
+JPEG, PNG, 무손실 WebP의 EXIF 방향을 적용한 비트맵을 반환합니다.
+예를 들어 19 × 17 사진을
 시계 방향으로 90도 돌리라는 정보가 있으면 17 × 19로 읽습니다.
 두 방향 모두 323픽셀이면 충분합니다. 저장된 픽셀 순서가 필요하면 기존의
 `load`나 `decode`를 사용하세요.

@@ -17,16 +17,18 @@ slightly between decoders. Lossy WebP, animated WebP and AVIF are unsupported.
 
 ## EXIF orientation
 
-The oriented functions read the first valid orientation from a JPEG APP1
-Exif segment. They accept either TIFF byte order and all eight values of
+The oriented functions read the first valid orientation from JPEG APP1
+Exif segments, PNG `eXIf` chunks or lossless WebP `EXIF` chunks. WebP
+can store raw TIFF data or include the six-byte Exif identifier.
+The functions accept either TIFF byte order and all eight values of
 the Orientation tag in the main image directory (IFD0). Missing or invalid
 orientation data leaves the pixels in stored order. The decoder ignores
 thumbnail directories.
 
 Reflections and half turns use constant extra space. A transpose, including
 a quarter turn, uses a temporary bit per pixel. No second bitmap is needed.
-Run `jihoop test orientation/jpeg orientation/cycles` to compare the displayed
-pixels with the stored ones.
+Run `jihoop test orientation` to compare the displayed pixels with the
+stored ones.
 
 ## PNG working memory
 

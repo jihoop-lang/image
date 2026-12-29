@@ -21,8 +21,8 @@ fn gif(data: *u8) -> bool {
 }
 
 fn read_pixels(b: *Bitmap, a: *mem.Arena, data: *u8, bytes: i64, limit: i64, tag: *i64) -> bool {
-    if equal_bytes(data, "\x89PNG\r\n\x1a\n", 8) { return png(b, a, data, bytes, limit) }
-    if equal_bytes(data, "RIFF", 4) { return webp(b, a, data, bytes, limit) }
+    if equal_bytes(data, "\x89PNG\r\n\x1a\n", 8) { return png(b, a, data, bytes, limit, tag) }
+    if equal_bytes(data, "RIFF", 4) { return webp(b, a, data, bytes, limit, tag) }
     if gif(data) {
         var g = zeroed(animation.Animation)
         return animation.begin(&g, b, a, data, bytes, limit)
