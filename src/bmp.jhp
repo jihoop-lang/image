@@ -1,12 +1,14 @@
 import "bitmap.jhp" { Bitmap, dimensions, allocate, le16, le32 }
 
-struct Mask { shift: i64, maxval: i64 }
+// A nonempty contiguous mask normalizes to an odd maximum, 2*half + 1.
+// Store its rounding offset once for all pixels in the channel.
+struct Mask { shift: i64, half: u32 }
 
 fn channel(m: *Mask, bits: i64, value: i64) -> bool {
     if value == 0 || (value >> bits) != 0 { return false }
     var v = value
     while (v & 1) == 0 { v = v >> 1; m.shift += 1 }
-    m.maxval = v
+    m.half = (v >> 1) as u32
     (v & (v + 1)) == 0
 }
 
@@ -131,8 +133,10 @@ pub fn bmp(b: *Bitmap, p: *u8, size: i64, limit: i64) -> bool {
                 var i = 0
                 while i < channels {
                     let m = &masks[i]
-                    let v = (value >> m.shift) & m.maxval
-                    dst[i] = ((v * 255 + m.maxval / 2) / m.maxval) as u8
+                    let half = m.half as i64
+                    let maxval = 2 * half + 1
+                    let v = (value >> m.shift) & maxval
+                    dst[i] = ((v * 255 + half) / maxval) as u8
                     i += 1
                 }
             } else {

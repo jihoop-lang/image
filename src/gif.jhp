@@ -18,6 +18,7 @@ fn palette(t: *Palette, data: *u8, size: i64, at: i64, flags: i64) -> i64 {
 fn lzw(p: *u8, size: i64, bits: i64, dst: *u8, cap: i64) -> bool {
     if bits < 2 || bits > 8 { return false }
     let clear = 1 << bits
+    if clear < 4 || clear > 256 { return false }
     var prefix = zeroed([4096]u16)
     var suffix = zeroed([4096]u8)
     var stack = zeroed([4096]u8)
@@ -55,7 +56,7 @@ fn lzw(p: *u8, size: i64, bits: i64, dst: *u8, cap: i64) -> bool {
             value = old
         }
         while value >= clear {
-            if n >= 4095 || value >= next { return false }
+            if n >= stack.len - 1 || value >= next { return false }
             stack[n] = suffix[value]
             n += 1
             value = prefix[value] as i64
@@ -65,7 +66,7 @@ fn lzw(p: *u8, size: i64, bits: i64, dst: *u8, cap: i64) -> bool {
         dst[pos] = first as u8
         pos += 1
         while n > 0 { n -= 1; dst[pos] = stack[n]; pos += 1 }
-        if old >= 0 && next < 4096 {
+        if old >= 0 && next < prefix.len {
             prefix[next] = old as u16
             suffix[next] = first as u8
             next += 1

@@ -21,17 +21,23 @@ fn transform(c: *Plane, block: *i16, dst: *u8) {
         5793, -6811, 3135, 1598, -5793, 8035, -7568, 4551,
         5793, -8035, 7568, -6811, 5793, -4551, 3135, -1598
     ]
-    var order: [64]u8 = [
-        0,1,8,16,9,2,3,10,17,24,32,25,18,11,4,5,
-        12,19,26,33,40,48,41,34,27,20,13,6,7,14,21,28,
-        35,42,49,56,57,50,43,36,29,22,15,23,30,37,44,51,
-        58,59,52,45,38,31,39,46,53,60,61,54,47,55,62,63
+    // Read coefficients in zigzag storage order for each row-major output.
+    var zigzag: [64]u8 = [
+        0,1,5,6,14,15,27,28,
+        2,4,7,13,16,26,29,42,
+        3,8,12,17,25,30,41,43,
+        9,11,18,24,31,40,44,53,
+        10,19,23,32,39,45,52,54,
+        20,22,33,38,46,51,55,60,
+        21,34,37,47,50,56,59,61,
+        35,36,48,49,57,58,62,63
     ]
     var values = zeroed([64]i64)
     var tmp = zeroed([64]i64)
     var k = 0
     while k < 64 {
-        values[order[k] as i64] = block[k] as i64 * c.quant[k] as i64
+        let at = zigzag[k] as i64
+        values[k] = block[at] as i64 * c.quant[at] as i64
         k += 1
     }
     var y = 0
@@ -66,14 +72,14 @@ fn transform(c: *Plane, block: *i16, dst: *u8) {
     }
 }
 
-fn sample(f: *Frame, c: *Plane, x: i64, y: i64) -> i64 {
+fn sample(max_h: i64, max_v: i64, c: *Plane, x: i64, y: i64) -> i64 {
     let stride = c.stride*8
-    if c.h == f.h && c.v == f.v { return c.samples[y*stride+x] as i64 }
+    if c.h == max_h && c.v == max_v { return c.samples[y*stride+x] as i64 }
     // Interpolate from the centers of subsampled chroma pixels.
-    let dx = 2*f.h
-    let dy = 2*f.v
-    var u = (2*x+1)*c.h - f.h
-    var v = (2*y+1)*c.v - f.v
+    let dx = 2*max_h
+    let dy = 2*max_v
+    var u = (2*x+1)*c.h - max_h
+    var v = (2*y+1)*c.v - max_v
     if u < 0 { u = 0 }
     if v < 0 { v = 0 }
     let sx = u/dx
@@ -89,9 +95,12 @@ fn sample(f: *Frame, c: *Plane, x: i64, y: i64) -> i64 {
 }
 
 pub fn render(f: *Frame, b: *Bitmap, a: *mem.Arena) -> bool {
-    if f.count == 0 { return false }
+    let count = f.count
+    let max_h = f.h
+    let max_v = f.v
+    if count < 1 || count > f.planes.len || max_h < 1 || max_h > 4 || max_v < 1 || max_v > 4 { return false }
     var i = 0
-    while i < f.count {
+    while i < count {
         let c = &f.planes[i]
         if c.stages[0] == 0 { return false }
         c.samples = mem.alloc(a, c.stride*64*((c.height+7)/8))
@@ -113,16 +122,16 @@ pub fn render(f: *Frame, b: *Bitmap, a: *mem.Arena) -> bool {
         var x = 0
         while x < f.width {
             let p = b.pixels + (y*f.width+x)*4
-            let l = sample(f, &f.planes[0], x, y)
+            let l = sample(max_h, max_v, &f.planes[0], x, y)
             p[3] = 255
-            if f.count == 1 {
+            if count == 1 {
                 p[0] = l as u8
                 p[1] = l as u8
                 p[2] = l as u8
             } else {
-                let u = sample(f, &f.planes[1], x, y)
-                let v = sample(f, &f.planes[2], x, y)
-                if rgb || (f.count == 4 && f.adobe != 2) {
+                let u = sample(max_h, max_v, &f.planes[1], x, y)
+                let v = sample(max_h, max_v, &f.planes[2], x, y)
+                if rgb || (count == 4 && f.adobe != 2) {
                     p[0] = l as u8
                     p[1] = u as u8
                     p[2] = v as u8
@@ -131,8 +140,8 @@ pub fn render(f: *Frame, b: *Bitmap, a: *mem.Arena) -> bool {
                     p[1] = clamp(l - ((22554*(u-128)+46802*(v-128)+32767) >> 16))
                     p[2] = clamp(l + ((116130*(u-128)+32768) >> 16))
                 }
-                if f.count == 4 {
-                    var black = sample(f, &f.planes[3], x, y)
+                if count == 4 {
+                    var black = sample(max_h, max_v, &f.planes[3], x, y)
                     if f.adobe < 0 { black = 255-black }
                     var j = 0
                     while j < 3 {

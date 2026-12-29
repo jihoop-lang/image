@@ -105,7 +105,7 @@ fn lossless(b: *Bitmap, a: *mem.Arena, p: *u8, size: i64, limit: i64) -> bool {
     var seen = 0
     while take(&r, 1) != 0 {
         let kind = take(&r, 2)
-        if (seen & (1<<kind)) != 0 { return false }
+        if count >= transforms.len || (seen & (1<<kind)) != 0 { return false }
         seen = seen | (1<<kind)
         let t = &transforms[count]
         count += 1

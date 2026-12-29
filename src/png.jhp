@@ -65,7 +65,7 @@ fn unfilter(row: *u8, src: *u8, prev: *u8, size: i64, step: i64, mode: i64) -> b
     true
 }
 
-fn pixel(h: *Header, row: *u8, x: i64, dst: *u8) -> bool {
+fn pixel(h: *Header, row: *u8, x: i64, dst: *u8, channels: i64, maxval: i64) -> bool {
     let d = h.depth
     let k = h.kind
     if d == 8 && k == 6 {
@@ -75,11 +75,10 @@ fn pixel(h: *Header, row: *u8, x: i64, dst: *u8) -> bool {
         dst[3] = row[4 * x + 3]
         return true
     }
-    let maxval = (1 << d) - 1
     var s = zeroed([4]i64)
     var i = 0
-    while i < h.channels {
-        let at = x * h.channels + i
+    while i < channels {
+        let at = x * channels + i
         if d == 16 { s[i] = be16(row + 2 * at) }
         else if d == 8 { s[i] = row[at] as i64 }
         else { s[i] = (row[(at * d) >> 3] as i64 >> (8 - d - ((at * d) & 7))) & maxval }
@@ -112,9 +111,11 @@ fn pixel(h: *Header, row: *u8, x: i64, dst: *u8) -> bool {
 fn passes(h: *Header, raw: *u8, dst: *u8) -> i64 {
     var xs: [8]i64 = [0, 4, 0, 2, 0, 1, 0, 0]
     var ys: [8]i64 = [0, 0, 4, 0, 2, 0, 1, 0]
-    var dx: [8]i64 = [8, 8, 4, 4, 2, 2, 1, 1]
     var dy: [8]i64 = [8, 8, 8, 4, 4, 2, 2, 1]
-    let bits = h.channels * h.depth
+    let channels = h.channels
+    let maxval = (1 << h.depth) - 1
+    if channels < 1 || channels > 4 || maxval < 1 { return -1 }
+    let bits = channels * h.depth
     var pass = if h.interlaced { 0 } else { 7 }
     let end = if h.interlaced { 7 } else { 8 }
     var at = 0
@@ -122,7 +123,9 @@ fn passes(h: *Header, raw: *u8, dst: *u8) -> i64 {
         let i = pass
         pass += 1
         if xs[i] >= h.width || ys[i] >= h.height { continue }
-        let w = (h.width - xs[i] + dx[i] - 1) / dx[i]
+        // The horizontal step halves every two passes, from 8 to 1.
+        let shift = 3 - i / 2
+        let w = (h.width - xs[i] + (1 << shift) - 1) >> shift
         let stride = (w * bits + 7) / 8
         var y = ys[i]
         var prev: *u8 = null
@@ -137,7 +140,8 @@ fn passes(h: *Header, raw: *u8, dst: *u8) -> i64 {
                 if raw != dst {
                     var x = 0
                     while x < w {
-                        if !pixel(h, row, x, dst + 4 * (y * h.width + xs[i] + x * dx[i])) { return -1 }
+                        let offset = y * h.width + xs[i] + (x << shift)
+                        if !pixel(h, row, x, dst + 4 * offset, channels, maxval) { return -1 }
                         x += 1
                     }
                 }
@@ -191,6 +195,7 @@ pub fn png(b: *Bitmap, a: *mem.Arena, data: *u8, size: i64, limit: i64) -> bool 
             if len != 0 || at + 12 != size || n == 0 { return false }
             let stream = idat_bytes(a, first, n)
             let need = passes(&h, null, null)
+            if need < 0 { return false }
             if !h.interlaced && h.kind == 6 && h.depth == 8 {
                 if !allocate_filtered(b, h.width, h.height) { return false }
                 return compress.zlib(stream, n, b.pixels, need) == need &&

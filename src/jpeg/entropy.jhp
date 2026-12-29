@@ -21,7 +21,7 @@ pub struct Frame {
 struct Scan {
     data: *u8, size: i64, pos: i64, bits: i64, left: i64, failed: bool
     first: i64, last: i64, high: i64, low: i64, skip: i64
-    count: i64, planes: [4]*Plane
+    planes: [4]*Plane
 }
 
 pub fn huffman(f: *Frame, p: *u8, n: i64) -> bool {
@@ -29,8 +29,10 @@ pub fn huffman(f: *Frame, p: *u8, n: i64) -> bool {
     while at < n {
         if n-at < 17 { return false }
         let id = p[at] as i64
-        if (id & 0xec) != 0 { return false }
-        let t = &f.codes[(id >> 4)*4 + (id & 3)]
+        let kind = id >> 4
+        let table = id & 15
+        if kind > 1 || table > 3 { return false }
+        let t = &f.codes[kind*4 + table]
         t.counts = p + at + 1
         t.values = p + at + 17
         var space = 1
@@ -150,40 +152,50 @@ fn coefficients(s: *Scan, c: *Plane, block: *i16) -> bool {
     !s.failed
 }
 
-fn select_planes(f: *Frame, s: *Scan, p: *u8, n: i64) -> bool {
-    if n < 6 { return false }
-    s.count = p[0] as i64
-    if s.count < 1 || s.count > f.count || n != 4 + 2*s.count { return false }
-    s.first = p[n-3] as i64
-    s.last = p[n-2] as i64
+fn stages(c: *Plane, first: i64, last: i64, high: i64, low: i64) -> bool {
+    let expected = if high == 0 { 0 } else { high + 1 }
+    var k = first
+    while k <= last {
+        if c.stages[k] as i64 != expected { return false }
+        c.stages[k] = (low + 1) as u8
+        k += 1
+    }
+    true
+}
+
+fn select_planes(f: *Frame, s: *Scan, p: *u8, n: i64, count: i64) -> bool {
+    let planes = f.count
+    if planes > f.planes.len || count > planes || n != 4 + 2*count { return false }
+    let first = p[n-3] as i64
+    let last = p[n-2] as i64
+    if first > last || last > 63 { return false }
+    s.first = first
+    s.last = last
     s.high = p[n-1] as i64 >> 4
     s.low = p[n-1] as i64 & 15
     if f.progressive {
-        if s.first > s.last || s.last > 63 || (s.first == 0 && s.last != 0) ||
-           (s.first > 0 && s.count != 1) || s.low > 13 || s.high > 13 ||
+        if (first == 0 && last != 0) || (first > 0 && count != 1) || s.low > 13 || s.high > 13 ||
            (s.high != 0 && s.high != s.low+1) { return false }
-    } else if s.first != 0 || s.last != 63 || s.high != 0 || s.low != 0 { return false }
+    } else if first != 0 || last != 63 || s.high != 0 || s.low != 0 { return false }
     var i = 0
-    while i < s.count {
+    while i < count {
         let id = p[1+2*i] as i64
         let tables = p[2+2*i] as i64
+        let dc = tables >> 4
+        let ac = tables & 15
         var j = 0
-        while j < f.count && f.planes[j].id != id { j += 1 }
-        if j == f.count || (tables & 0xcc) != 0 { return false }
+        while j < planes && f.planes[j].id != id { j += 1 }
+        if j >= planes || dc > 3 || ac > 3 { return false }
         let c = &f.planes[j]
-        if s.first != 0 && c.stages[0] == 0 { return false }
-        if c.quant == null { c.quant = f.tables[c.table] }
+        if first != 0 && c.stages[0] == 0 { return false }
+        let table = c.table
+        if table < 0 || table >= f.tables.len { return false }
+        if c.quant == null { c.quant = f.tables[table] }
         if c.quant == null { return false }
-        c.dc = &f.codes[tables >> 4]
-        c.ac = &f.codes[4 + (tables & 15)]
+        c.dc = &f.codes[dc]
+        c.ac = &f.codes[4 + ac]
         c.prediction = 0
-        var k = s.first
-        while k <= s.last {
-            let expected = if s.high == 0 { 0 } else { s.high + 1 }
-            if c.stages[k] as i64 != expected { return false }
-            c.stages[k] = (s.low + 1) as u8
-            k += 1
-        }
+        if !stages(c, first, last, s.high, s.low) { return false }
         s.planes[i] = c
         i += 1
     }
@@ -192,18 +204,23 @@ fn select_planes(f: *Frame, s: *Scan, p: *u8, n: i64) -> bool {
 
 pub fn scan(f: *Frame, p: *u8, n: i64, data: *u8, size: i64) -> i64 {
     var s = zeroed(Scan)
+    if n < 6 { return -1 }
+    let count = p[0] as i64
+    if count < 1 || count > s.planes.len { return -1 }
     f.scans += 1
-    if f.scans > 512 || !select_planes(f, &s, p, n) { return -1 }
+    if f.scans > 512 || !select_planes(f, &s, p, n, count) { return -1 }
     s.data = data
     s.size = size
-    let single = s.count == 1
+    let single = count == 1
     let cols = if single { (s.planes[0].width+7)/8 } else { f.cols }
     let rows = if single { (s.planes[0].height+7)/8 } else { f.rows }
+    let interval = f.interval
+    if cols < 1 || rows < 1 { return -1 }
     var mcu = 0
     var rst = 0
     while mcu < cols*rows {
         var i = 0
-        if mcu > 0 && f.interval > 0 && mcu % f.interval == 0 {
+        if mcu > 0 && interval > 0 && mcu % interval == 0 {
             if s.skip != 0 || s.pos >= size || data[s.pos] != 255 { return -1 }
             while s.pos < size && data[s.pos] == 255 { s.pos += 1 }
             if s.pos >= size || data[s.pos] as i64 != 208 + rst { return -1 }
@@ -211,19 +228,20 @@ pub fn scan(f: *Frame, p: *u8, n: i64, data: *u8, size: i64) -> i64 {
             s.bits = 0
             s.left = 0
             rst = (rst + 1) & 7
-            while i < s.count { s.planes[i].prediction = 0; i += 1 }
+            while i < count { s.planes[i].prediction = 0; i += 1 }
             i = 0
         }
-        while i < s.count {
+        let col = mcu % cols
+        let row = mcu / cols
+        while i < count {
             let c = s.planes[i]
             let nx = if single { 1 } else { c.h }
             let ny = if single { 1 } else { c.v }
-            var j = 0
-            while j < nx*ny {
-                let x = (mcu % cols)*nx + j % nx
-                let y = (mcu / cols)*ny + j / nx
-                if !coefficients(&s, c, c.blocks + (y*c.stride + x)*64) { return -1 }
-                j += 1
+            for y in 0..ny {
+                for x in 0..nx {
+                    let offset = (row*ny+y)*c.stride + col*nx+x
+                    if !coefficients(&s, c, c.blocks + offset*64) { return -1 }
+                }
             }
             i += 1
         }

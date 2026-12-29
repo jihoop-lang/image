@@ -3,7 +3,7 @@ import "../testing/rejected.jhp" as rejected
 import std.arena as mem
 import std.bytes { equal_bytes }
 import std.file
-import std.testing { expect, expect_equal }
+import std.testing { expect, expect_equal, fail }
 
 fn check(path: *u8, indices: []u8) {
     rejected.bitmap(image.load_limited(path, indices.len - 1))
@@ -15,9 +15,39 @@ fn check(path: *u8, indices: []u8) {
         [20, 40, 60, 255], [255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255],
     ]
     for i, index in indices {
-        expect(equal_bytes(b.pixels + 4 * i, &colors[index as i64][0], 4))
+        let color = index as i64
+        if color < colors.len { expect(equal_bytes(b.pixels + 4 * i, &colors[color][0], 4)) }
+        else { fail("invalid expected palette index") }
     }
     image.free(b)
+}
+
+// Scale a 5:6:5 pixel and reject empty, overlapping or disjoint channel bits.
+pub fn test_masks() {
+    var bytes = zeroed([70]u8)
+    bytes[0] = 'B'
+    bytes[1] = 'M'
+    bytes[2] = 70
+    bytes[10] = 66
+    bytes[14] = 40
+    bytes[18] = 1
+    bytes[22] = 1
+    bytes[26] = 1
+    bytes[28] = 16
+    bytes[30] = 3
+    bytes[55] = 0xf8
+    bytes[58] = 0xe0
+    bytes[59] = 0x07
+    bytes[62] = 0x1f
+    bytes[67] = 0xfc
+    let b = image.decode(&bytes[0], bytes.len)
+    expect(b != null)
+    expect(equal_bytes(b.pixels, "\xff\x82\x00\xff", 4))
+    image.free(b)
+    for blue in [0, 0x3f, 0x1d] {
+        bytes[62] = blue as u8
+        rejected.bitmap(image.decode(&bytes[0], bytes.len))
+    }
 }
 
 // Alternate high and low nibbles and ignore padding after an odd literal run.

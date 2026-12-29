@@ -8,34 +8,43 @@ fn frame(f: *Frame, a: *mem.Arena, p: *u8, n: i64, limit: i64) -> bool {
     if f.count != 0 || n < 6 || p[0] != 8 { return false }
     f.height = be16(p+1)
     f.width = be16(p+3)
-    f.count = p[5] as i64
-    if !dimensions(f.width, f.height, limit) || n != 6+3*f.count ||
-       (f.count != 1 && f.count != 3 && f.count != 4) { return false }
+    let count = p[5] as i64
+    if !dimensions(f.width, f.height, limit) || n != 6+3*count ||
+       (count != 1 && count != 3 && count != 4) { return false }
+    f.count = count
     var i = 0
     var blocks = 0
-    while i < f.count {
+    var h = 1
+    var v = 1
+    while i < count {
         let c = &f.planes[i]
         c.id = p[6+3*i] as i64
-        c.h = p[7+3*i] as i64 >> 4
-        c.v = p[7+3*i] as i64 & 15
+        let horizontal = p[7+3*i] as i64 >> 4
+        let vertical = p[7+3*i] as i64 & 15
         c.table = p[8+3*i] as i64
-        if c.h < 1 || c.h > 4 || c.v < 1 || c.v > 4 || c.table > 3 { return false }
+        if horizontal < 1 || horizontal > 4 || vertical < 1 || vertical > 4 || c.table > 3 { return false }
         var j = 0
         while j < i { if c.id == f.planes[j].id { return false }; j += 1 }
-        if f.count == 1 { c.h = 1; c.v = 1 }
-        if c.h > f.h { f.h = c.h }
-        if c.v > f.v { f.v = c.v }
+        if count == 1 { c.h = 1; c.v = 1 }
+        else {
+            c.h = horizontal
+            c.v = vertical
+            if horizontal > h { h = horizontal }
+            if vertical > v { v = vertical }
+        }
         blocks += c.h*c.v
         i += 1
     }
     if blocks > 10 { return false }
-    f.cols = (f.width + 8*f.h - 1)/(8*f.h)
-    f.rows = (f.height + 8*f.v - 1)/(8*f.v)
+    f.h = h
+    f.v = v
+    f.cols = (f.width + 8*h - 1)/(8*h)
+    f.rows = (f.height + 8*v - 1)/(8*v)
     i = 0
-    while i < f.count {
+    while i < count {
         let c = &f.planes[i]
-        c.width = (f.width*c.h + f.h-1)/f.h
-        c.height = (f.height*c.v + f.v-1)/f.v
+        c.width = (f.width*c.h + h-1)/h
+        c.height = (f.height*c.v + v-1)/v
         c.stride = f.cols*c.h
         c.blocks = mem.alloc_array(i16, a, c.stride*f.rows*c.v*64)
         i += 1
