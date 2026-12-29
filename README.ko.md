@@ -2,7 +2,7 @@
 
 [사용 설명서](https://jihoop-lang.github.io/image/ko/) · [English](README.md) · [공개 API](mod.jhp) · [예제](examples/info.jhp) · [테스트 계획](tests/main.jhp)
 
-Jihoop으로 이미지 파일을 RGBA8 픽셀로 읽습니다. 의존 패키지는 Jihoop으로 만든
+Jihoop으로 이미지 파일을 RGBA8 픽셀로 읽고 PNG로 저장합니다. 의존 패키지는 Jihoop으로 만든
 [compress](https://github.com/jihoop-lang/compress) 하나입니다.
 창이나 GPU, 시스템 이미지 코덱 없이 동작합니다.
 
@@ -74,6 +74,23 @@ GIF 프레임 처리 방식과 Netscape 반복 횟수, 무한 반복을 지원�
 원본과 프레임 정보, 작업 버퍼의 크기를 반환합니다. 정지 이미지에서는 0입니다.
 할당기의 부가 비용과 호출자가 올린 텍스처는 따로 계산하세요.
 
+## PNG로 저장하기
+
+`image.encode_png(arena, bitmap)`으로 한 프레임을 인코딩할 수 있습니다.
+결과 바이트는 전달한 아레나에 속하며 원본 비트맵은 그대로 유지됩니다.
+완전히 투명한 픽셀의 색을 포함해 RGBA 바이트를 모두 보존합니다.
+전체 예제와 오류 처리 방법은 [프레임 저장하기](docs/ko/bitmap.md#프레임-저장하기)를 참고하세요.
+
+이 저장소에서 예제 WebP를 새 파일로 변환해 보세요.
+
+```sh
+jihoop build convert
+out/to-png tests/data/rgba.webp out/converted.png
+```
+
+[변환기](examples/to_png.jhp)는 GIF의 첫 프레임을 사용하며 기존 파일을
+덮어쓰지 않습니다.
+
 ## 지원 형식
 
 | 입력 | 읽을 수 있는 범위 |
@@ -114,7 +131,7 @@ jihoop run examples/pixel.jhp -- tests/data/rgba.png
 읽어 보세요. 오른쪽 위 픽셀은 파란색(`RGBA 0 0 255 255`)입니다.
 `jihoop test bmp`로 [두 가지 압축 형식](docs/ko/formats.md#압축된-bmp)을 확인하세요.
 
-`jihoop test examples/info examples/pixel`로 두 프로그램을 확인하세요.
+`jihoop test examples/info examples/pixel encode/convert`로 예제를 확인하세요.
 `jihoop test targets/cross`로 다섯 대상의 실행 파일
 형식을 확인할 수 있습니다.
 

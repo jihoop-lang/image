@@ -24,7 +24,7 @@ fn header(h: *Header, p: *u8, limit: i64) -> bool {
 
 fn abs(v: i64) -> i64 { if v < 0 { -v } else { v } }
 
-fn paeth(a: i64, b: i64, c: i64) -> i64 {
+pub fn paeth(a: i64, b: i64, c: i64) -> i64 {
     let da = abs(b - c)
     let db = abs(a - c)
     let dc = abs(a + b - 2 * c)

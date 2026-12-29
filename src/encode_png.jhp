@@ -1,0 +1,143 @@
+import std.arena as mem
+import std.bytes { copy_bytes, equal_bytes }
+import compress
+import "bitmap.jhp" { Bitmap, dimensions, MAX_PIXELS }
+import "png.jhp" { paeth }
+
+// Keep every channel needed to recover the original RGBA bytes, including
+// the color of transparent pixels. PNG bit 1 means color and bit 2 alpha.
+fn color_type(p: *u8, bytes: i64) -> i64 {
+    var kind = 0
+    var i = 0
+    while i < bytes && kind != 6 {
+        if p[i] != p[i + 1] || p[i] != p[i + 2] { kind |= 2 }
+        if p[i + 3] != 255 { kind |= 4 }
+        i += 4
+    }
+    kind
+}
+
+fn pack(row: *u8, src: *u8, width: i64, step: i64) {
+    for x in 0..width {
+        let px = src + x * 4
+        let out = row + x * step
+        out[0] = px[0]
+        if step == 2 { out[1] = px[3] }
+        if step == 3 { out[1] = px[1]; out[2] = px[2] }
+    }
+}
+
+// PNG scores a residual as the absolute value of a signed byte.
+fn cost(value: i64) -> i64 {
+    let v = value & 255
+    if v < 128 { v } else { 256 - v }
+}
+
+fn filter_row(dst: *u8, row: *u8, prev: *u8, stride: i64, step: i64) {
+    // An identical row has all zero residuals with Up. The output buffer
+    // is freshly allocated and already zeroed.
+    if equal_bytes(row, prev, stride) { dst[0] = 2; return }
+    var sums = zeroed([5]i64)
+    for i in 0..stride {
+        let x = row[i] as i64
+        let a = if i >= step { row[i - step] as i64 } else { 0 }
+        let b = prev[i] as i64
+        let c = if i >= step { prev[i - step] as i64 } else { 0 }
+        sums[0] += cost(x)
+        sums[1] += cost(x - a)
+        sums[2] += cost(x - b)
+        sums[3] += cost(x - ((a + b) >> 1))
+        sums[4] += cost(x - paeth(a, b, c))
+    }
+    var mode = 0
+    var best = sums[0]
+    for i in 1..5 {
+        if sums[i] < best { best = sums[i]; mode = i }
+    }
+    dst[0] = mode as u8
+    if mode == 0 { copy_bytes(dst + 1, row, stride); return }
+    for i in 0..stride {
+        let a = if i >= step { row[i - step] as i64 } else { 0 }
+        let b = prev[i] as i64
+        var predict = a
+        if mode == 2 { predict = b }
+        else if mode == 3 { predict = (a + b) >> 1 }
+        else if mode == 4 {
+            let c = if i >= step { prev[i - step] as i64 } else { 0 }
+            predict = paeth(a, b, c)
+        }
+        dst[i + 1] = (row[i] as i64 - predict) as u8
+    }
+}
+
+fn scanlines(a: *mem.Arena, b: *Bitmap, step: i64) -> *u8 {
+    let stride = b.width * step
+    let raw = mem.alloc(a, (stride + 1) * b.height)
+    // For smaller color types alternate between two packed rows. For
+    // RGBA the original rows are already in PNG order.
+    let rows = mem.alloc(a, 2 * stride)
+    var prev = rows + stride
+    for y in 0..b.height {
+        let src = b.pixels + 4 * y * b.width
+        var row = src
+        if step != 4 {
+            row = rows + (y & 1) * stride
+            pack(row, src, b.width, step)
+        }
+        filter_row(raw + (stride + 1) * y, row, prev, stride, step)
+        prev = row
+    }
+    raw
+}
+
+fn be32(dst: *u8, value: i64) {
+    dst[0] = (value >> 24) as u8
+    dst[1] = (value >> 16) as u8
+    dst[2] = (value >> 8) as u8
+    dst[3] = value as u8
+}
+
+fn chunk(out: *mem.Buffer, tag: *u8, data: *u8, size: i64) {
+    mem.reserve(out, size + 12)
+    let p = out.data + out.len
+    be32(p, size)
+    copy_bytes(p + 4, tag, 4)
+    if size > 0 { copy_bytes(p + 8, data, size) }
+    be32(p + 8 + size, compress.crc32(p + 4, size + 4))
+    out.len += size + 12
+}
+
+// The signature, IHDR and three chunk frames take 57 bytes. Limit the
+// compressed payload so that a successful result always fits the decoder.
+const OVERHEAD = 8 + 13 + 3 * 12
+
+pub fn encode(a: *mem.Arena, b: *Bitmap, limit: i64) -> *mem.Buffer {
+    if a == null || b == null || b.pixels == null || limit <= OVERHEAD ||
+        !dimensions(b.width, b.height, MAX_PIXELS) { return null }
+    let kind = color_type(b.pixels, b.width * b.height * 4)
+    let step = 1 + (kind & 2) + (kind >> 2)
+    let size = (b.width * step + 1) * b.height
+    let bound = compress.zlib_bound(size)
+    if bound < 0 { return null }
+    let cap = if bound < limit - OVERHEAD { bound } else { limit - OVERHEAD }
+    let scratch = mem.arena()
+    let raw = scanlines(scratch, b, step)
+    let data = mem.alloc(scratch, cap)
+    let n = compress.zlib_encode(raw, size, data, cap)
+    if n < 0 { mem.release(scratch); return null }
+
+    var h = zeroed([13]u8)
+    be32(&h[0], b.width)
+    be32(&h[4], b.height)
+    h[8] = 8
+    h[9] = kind as u8
+    let out = mem.buffer(a)
+    out.cap = n + OVERHEAD
+    out.data = mem.alloc(a, out.cap)
+    mem.append(out, "\x89PNG\r\n\x1a\n", 8)
+    chunk(out, "IHDR", &h[0], 13)
+    chunk(out, "IDAT", data, n)
+    chunk(out, "IEND", null, 0)
+    mem.release(scratch)
+    out
+}

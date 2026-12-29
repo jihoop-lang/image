@@ -1,0 +1,22 @@
+import "../mod.jhp" as image
+import std.arena as mem
+import std.file
+import std.io { put }
+
+fn main(argc: i64, argv: **u8) -> i64 {
+    if argc != 3 { put(2, "usage: to-png INPUT OUTPUT.png\n"); return 1 }
+    let b = image.load(argv[1])
+    if b == null { put(2, "Cannot decode the input image.\n"); return 2 }
+    let a = mem.arena()
+    let png = image.encode_png(a, b)
+    image.free(b)
+    if png == null {
+        mem.release(a)
+        put(2, "Cannot encode the image within the PNG file limit.\n")
+        return 3
+    }
+    let saved = file.write_new(argv[2], png.data, png.len)
+    mem.release(a)
+    if !saved { put(2, "Cannot create the output file. Choose a new path.\n"); return 4 }
+    0
+}

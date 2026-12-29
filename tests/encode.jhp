@@ -1,0 +1,158 @@
+import "../mod.jhp" as image
+import "../src/encode_png.jhp" as writer
+import "../src/bitmap.jhp" { be32 }
+import compress
+import std.arena as mem
+import std.build { Context, program }
+import std.bytes { equal_bytes }
+import std.string { to_c }
+import std.task { read }
+import std.testing { expect, expect_command, expect_equal, exact }
+
+fn bitmap(a: *mem.Arena, w: i64, h: i64) -> image.Bitmap {
+    image.Bitmap { width: w, height: h, pixels: mem.alloc(a, w * h * 4), arena: a }
+}
+
+fn roundtrip(b: *image.Bitmap, kind: i64) {
+    let a = mem.arena()
+    let size = b.width * b.height * 4
+    let original = mem.substring(a, b.pixels, size)
+    let png = image.encode_png(a, b)
+    expect(png != null && png.len > 57 && png.len <= image.FILE_LIMIT)
+    expect(equal_bytes(png.data, "\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR", 16))
+    expect(equal_bytes(png.data + png.len - 8, "IEND\xae\x42\x60\x82", 8))
+    expect_equal(png.data[24] as i64, 8)
+    if kind >= 0 { expect_equal(png.data[25] as i64, kind) }
+    expect(equal_bytes(b.pixels, original, size))
+    let decoded = image.decode_limited(png.data, png.len, b.width * b.height)
+    expect(decoded != null)
+    expect_equal(decoded.width, b.width)
+    expect_equal(decoded.height, b.height)
+    expect(equal_bytes(decoded.pixels, original, size))
+    image.free(decoded)
+    mem.release(a)
+}
+
+// Drop redundant channels only when the last pixel permits it, even at zero alpha.
+pub fn test_channels() {
+    let a = mem.arena()
+    var b = bitmap(a, 7, 5)
+    for i in 0..35 {
+        let p = b.pixels + i * 4
+        for k in 0..3 { p[k] = (i * 37) as u8 }
+        p[3] = 255
+    }
+    roundtrip(&b, 0)
+    let last = b.pixels + 34 * 4
+    last[3] = 128
+    roundtrip(&b, 4)
+    last[3] = 255
+    last[2] = 99
+    roundtrip(&b, 2)
+    last[3] = 0
+    roundtrip(&b, 6)
+    mem.release(a)
+}
+
+// Check the actual None, Sub, Up, Average and Paeth bytes before decoding.
+pub fn test_filters() {
+    let a = mem.arena()
+    var b = bitmap(a, 4, 5)
+    let values: [20]u8 = [0, 255, 0, 255, 20, 21, 22, 23, 20, 21, 22, 23, 10, 15, 18, 20, 10, 15, 23, 23]
+    for i, value in values {
+        for k in 0..3 { b.pixels[4 * i + k] = value }
+        b.pixels[4 * i + 3] = 255
+    }
+    let png = image.encode_png(a, &b)
+    expect(png != null && png.len > 57)
+    expect(equal_bytes(png.data + 37, "IDAT", 4))
+    let n = be32(png.data + 33)
+    expect_equal(n, png.len - 57)
+    var raw = zeroed([25]u8)
+    expect_equal(compress.zlib(png.data + 41, n, &raw[0], 25), 25)
+    let expected: [25]u8 = [
+        0, 0, 255, 0, 255,
+        1, 20, 1, 1, 1,
+        2, 0, 0, 0, 0,
+        3, 0, 0, 0, 0,
+        4, 0, 0, 5, 0,
+    ]
+    expect_equal(raw, expected)
+    roundtrip(&b, 0)
+    mem.release(a)
+}
+
+// Re-encode a borrowed frame from each decoder and advance the GIF afterward.
+pub fn test_sources() {
+    let paths: [7]*u8 = [
+        "tests/data/rgba-adam7.png", "tests/data/gray16.png", "tests/data/scans.jpg",
+        "tests/data/rle4.bmp", "tests/data/rgba.qoi", "tests/data/rgba.webp", "tests/data/dispose.gif",
+    ]
+    for path in paths {
+        let s = image.open(path)
+        expect(s != null)
+        roundtrip(s.current, -1)
+        if s.has_next { expect(image.advance(s)); roundtrip(s.current, -1) }
+        image.close(s)
+    }
+}
+
+// Keep an odd stride across DEFLATE blocks and both one-pixel axes at the size limit.
+pub fn test_rows() {
+    for shape in [[1, 8192], [8192, 1], [257, 71]] {
+        let a = mem.arena()
+        var b = bitmap(a, shape[0], shape[1])
+        for i in 0..(b.width * b.height * 4) { b.pixels[i] = (i * 123 + (i >> 2)) as u8 }
+        roundtrip(&b, 6)
+        mem.release(a)
+    }
+}
+
+// Fail before reading invalid dimensions and account for every byte of PNG framing.
+pub fn test_limits() {
+    let a = mem.arena()
+    expect(image.encode_png(a, null) == null)
+    var b = zeroed(image.Bitmap)
+    b.width = 1
+    b.height = 1
+    expect(image.encode_png(a, &b) == null)
+    b.pixels = "\x00\x00\x00\x00"
+    expect(image.encode_png(null, &b) == null)
+    for n in [-1, 0, 8193, 0x7fffffffffffffff] {
+        b.width = n
+        expect(image.encode_png(a, &b) == null)
+        b.width = 1
+        b.height = n
+        expect(image.encode_png(a, &b) == null)
+        b.height = 1
+    }
+    let png = image.encode_png(a, &b)
+    expect(png != null)
+    expect(writer.encode(a, &b, png.len - 1) == null)
+    let exact_size = writer.encode(a, &b, png.len)
+    expect(exact_size != null && exact_size.len == png.len)
+    expect(equal_bytes(png.data, exact_size.data, png.len))
+    roundtrip(&b, 4)
+    mem.release(a)
+}
+
+// The converter writes the GIF's first frame and never replaces an existing file.
+pub fn test_convert(ctx: *Context) {
+    let tool = program(ctx, "examples/to_png.jhp", format(ctx.mem, f"{ctx.tmp}/to-png"))
+    let file = format(ctx.mem, f"{ctx.tmp}/한 글.png")
+    expect_command(ctx, [tool], 1, exact(""), exact("usage: to-png INPUT OUTPUT.png\n"))
+    expect_command(ctx, [tool, "tests/data/missing.png", file], 2, exact(""), exact("Cannot decode the input image.\n"))
+    expect_command(ctx, [tool, "tests/data/dispose.gif", file], 0, exact(""), exact(""))
+    let bytes = read(ctx, file)
+    let b = image.load(to_c(ctx.mem, file))
+    let first = image.load("tests/data/dispose.gif")
+    expect(b != null && first != null)
+    expect_equal(b.width, first.width)
+    expect_equal(b.height, first.height)
+    expect(equal_bytes(b.pixels, first.pixels, 4 * first.width * first.height))
+    image.free(first)
+    image.free(b)
+    expect_command(ctx, [tool, "tests/data/rgba.png", file], 4, exact(""),
+        exact("Cannot create the output file. Choose a new path.\n"))
+    expect_equal(read(ctx, file), bytes)
+}

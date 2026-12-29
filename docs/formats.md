@@ -24,6 +24,21 @@ the input. For split streams it copies only the compressed bytes.
 Run `jihoop test png/rows png/adam7` to check the RGBA channels for
 both ordinary and interlaced rows.
 
+## PNG output
+
+[Save a frame](bitmap.md#save-a-frame) as a non-interlaced 8-bit PNG.
+The encoder uses grayscale when red, green and blue agree for every pixel.
+It omits alpha only when all pixels are opaque. It preserves the bitmap's
+sample values and row order. Metadata and animation are left out.
+
+The encoder chooses a filter for each row. Its temporary buffers include
+the filtered rows, two packing rows and a zlib stream. The output is
+limited to 64 MiB including the signature and chunk headers. The original
+bitmap and encoded bytes have independent lifetimes.
+
+Run `jihoop test encode/channels encode/filters encode/limits` to check
+color types, all five filters and the file size limit.
+
 ## Compressed BMP
 
 Windows RLE4 and RLE8 files store palette indices from the bottom row up.

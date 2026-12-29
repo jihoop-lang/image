@@ -2,9 +2,9 @@
 
 [Manual](https://jihoop-lang.github.io/image/) · [Korean](README.ko.md) · [Public API](mod.jhp) · [Example](examples/info.jhp) · [Test plan](tests/main.jhp)
 
-Read image files into RGBA8 pixels in Jihoop. The only package dependency
+Read image files into RGBA8 pixels and write PNGs in Jihoop. The only package dependency
 is [compress](https://github.com/jihoop-lang/compress), also written in
-Jihoop. Decoding works without a window, GPU or system image codecs.
+Jihoop. The library works without a window, GPU or system image codecs.
 
 ## Add to a project
 
@@ -75,6 +75,24 @@ bitmap plus `image.working_bytes(s)` for retained GIF input, descriptors
 and work buffers. The latter is zero for still images. These sizes exclude
 allocator overhead and any texture uploaded by the caller.
 
+## Write a PNG
+
+Use `image.encode_png(arena, bitmap)` to encode one frame. Its bytes belong
+to the supplied arena. The caller keeps the original bitmap. The encoder
+preserves the RGBA bytes, including color under fully transparent pixels.
+See [save a frame](docs/bitmap.md#save-a-frame) for the complete example
+and error handling.
+
+From this checkout, convert the sample WebP into a new file.
+
+```sh
+jihoop build convert
+out/to-png tests/data/rgba.webp out/converted.png
+```
+
+The [converter](examples/to_png.jhp) uses the first frame of a GIF. It
+refuses to overwrite existing files.
+
 ## Formats
 
 | Input | Supported decoding |
@@ -117,7 +135,7 @@ For a compressed BMP, try `jihoop run examples/pixel.jhp -- tests/data/rle4.bmp`
 The top-right pixel is blue (`RGBA 0 0 255 255`). Run `jihoop test bmp`
 to check both [run-length formats](docs/formats.md#compressed-bmp).
 
-Run `jihoop test examples/info examples/pixel` to check both programs.
+Run `jihoop test examples/info examples/pixel encode/convert` to check the programs.
 `jihoop test targets/cross` checks their executable
 formats on all five targets.
 
