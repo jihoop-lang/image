@@ -3,6 +3,7 @@ import std.bytes { equal_bytes }
 import "../bitmap.jhp" { Bitmap, dimensions, be16 }
 import "entropy.jhp" { Frame, huffman, scan }
 import "render.jhp" { render }
+import "../orientation.jhp" as exif
 
 fn frame(f: *Frame, a: *mem.Arena, p: *u8, n: i64, limit: i64) -> bool {
     if f.count != 0 || n < 6 || p[0] != 8 { return false }
@@ -73,7 +74,7 @@ fn quantization(f: *Frame, a: *mem.Arena, p: *u8, n: i64) -> bool {
     n > 0
 }
 
-pub fn jpeg(b: *Bitmap, a: *mem.Arena, data: *u8, size: i64, limit: i64) -> bool {
+pub fn jpeg(b: *Bitmap, a: *mem.Arena, data: *u8, size: i64, limit: i64, tag: *i64) -> bool {
     var f = zeroed(Frame)
     f.adobe = -1
     var at = 2
@@ -105,6 +106,9 @@ pub fn jpeg(b: *Bitmap, a: *mem.Arena, data: *u8, size: i64, limit: i64) -> bool
             if used < 0 { return false }
             at += used
         } else if marker >= 224 && marker <= 239 {
+            if marker == 225 && tag != null && *tag == 0 && exif.prefixed(p, n) {
+                *tag = exif.tiff(p + 6, n - 6)
+            }
             if marker == 238 && n >= 12 && equal_bytes(p, "Adobe", 5) { f.adobe = p[11] as i64 }
         } else if marker != 254 { return false }
     }

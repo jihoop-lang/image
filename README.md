@@ -2,9 +2,9 @@
 
 [Manual](https://jihoop-lang.github.io/image/) · [Korean](README.ko.md) · [Public API](mod.jhp) · [Example](examples/info.jhp) · [Test plan](tests/main.jhp)
 
-Read image files into RGBA8 pixels in Jihoop. The only package dependency
+Read image files into RGBA8 pixels and write PNGs in Jihoop. The only package dependency
 is [compress](https://github.com/jihoop-lang/compress), also written in
-Jihoop. Decoding works without a window, GPU or system image codecs.
+Jihoop. The library works without a window, GPU or system image codecs.
 
 ## Add to a project
 
@@ -49,6 +49,27 @@ The decoder checks the area before allocating the raster or expanding
 image data. For example, a 640 × 480 image needs at least 307,200 pixels.
 A smaller budget returns `null`. The input and per-axis limits still apply.
 
+## Display a photograph
+
+For a viewer, use `image.load_oriented(path, max_pixels)` or
+`image.decode_oriented(data, bytes, max_pixels)`. They apply EXIF orientation
+in JPEG, PNG and lossless WebP before returning the bitmap. A 19 × 17
+image marked for a clockwise quarter turn becomes 17 × 19. The same
+323-pixel limit covers both. Keep using `load` or `decode` when you need
+the pixels in stored order.
+
+A viewer that also plays GIFs can use `image.open_oriented(path, max_pixels)`
+or `image.open_bytes_oriented(data, bytes, max_pixels)`. Read dimensions
+from `s.current` and call `image.close(s)` when done. GIF timing and frame
+order stay the same.
+
+Compare the dimensions of your own photo with the inspector.
+
+```sh
+jihoop run examples/info.jhp -- photo.jpg
+jihoop run examples/info.jhp -- --oriented photo.jpg
+```
+
 ## Play a GIF
 
 `image.load` and `image.decode` return the first frame. For playback,
@@ -75,6 +96,24 @@ bitmap plus `image.working_bytes(s)` for retained GIF input, descriptors
 and work buffers. The latter is zero for still images. These sizes exclude
 allocator overhead and any texture uploaded by the caller.
 
+## Write a PNG
+
+Use `image.encode_png(arena, bitmap)` to encode one frame. Its bytes belong
+to the supplied arena. The caller keeps the original bitmap. The encoder
+preserves the RGBA bytes, including color under fully transparent pixels.
+See [save a frame](docs/bitmap.md#save-a-frame) for the complete example
+and error handling.
+
+From this checkout, convert the sample WebP into a new file.
+
+```sh
+jihoop build convert
+out/to-png tests/data/rgba.webp out/converted.png
+```
+
+The [converter](examples/to_png.jhp) uses the first frame of a GIF. It
+refuses to overwrite existing files.
+
 ## Formats
 
 | Input | Supported decoding |
@@ -86,9 +125,10 @@ allocator overhead and any texture uploaded by the caller.
 | GIF | Animation, local and global palettes, transparency and interlacing |
 | WebP | Static lossless VP8L, up to 4096 prefix groups |
 
-Inputs are limited to 64 MiB and 8192 pixels per axis. The single-image API returns one
-raster in stored orientation. It does not apply EXIF rotation, ICC profiles
-or gamma correction. JPEG rounding and chroma interpolation can differ
+Inputs are limited to 64 MiB and 8192 pixels per axis. By default the
+decoder keeps the stored orientation. The oriented functions also handle
+EXIF reflections and rotations. ICC profiles and gamma correction are
+unsupported. JPEG rounding and chroma interpolation can differ
 slightly between decoders. Lossy WebP, animated WebP and AVIF are unsupported.
 
 ## Check a change
@@ -117,7 +157,7 @@ For a compressed BMP, try `jihoop run examples/pixel.jhp -- tests/data/rle4.bmp`
 The top-right pixel is blue (`RGBA 0 0 255 255`). Run `jihoop test bmp`
 to check both [run-length formats](docs/formats.md#compressed-bmp).
 
-Run `jihoop test examples/info examples/pixel` to check both programs.
+Run `jihoop test examples/info examples/pixel encode/convert` to check the programs.
 `jihoop test targets/cross` checks their executable
 formats on all five targets.
 

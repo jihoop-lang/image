@@ -9,3 +9,8 @@ pub fn build(ctx: *Context) {
 pub fn pixel(ctx: *Context) {
     program(ctx, "examples/pixel.jhp", "out/pixel");
 }
+
+// Convert the first frame of an image to a new PNG file.
+pub fn convert(ctx: *Context) {
+    program(ctx, "examples/to_png.jhp", "out/to-png");
+}

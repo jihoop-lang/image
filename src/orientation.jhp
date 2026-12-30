@@ -1,0 +1,95 @@
+// EXIF Orientation belongs to IFD0. Other directories describe thumbnails
+// or camera details. Never follow their offsets or borrow the input.
+import std.arena as mem
+import std.bytes { equal_bytes }
+import "bitmap.jhp" { Bitmap, be16, be32, le16, le32 }
+
+fn short(p: *u8, little: bool) -> i64 { if little { le16(p) } else { be16(p) } }
+fn long(p: *u8, little: bool) -> i64 { if little { le32(p) } else { be32(p) } }
+
+// JPEG APP1 requires this identifier. WebP writers use either form.
+pub fn prefixed(data: *u8, size: i64) -> bool {
+    size >= 6 && equal_bytes(data, "Exif\0\0", 6)
+}
+
+// Zero means missing or unusable metadata. An explicit 1 means the stored
+// raster is already upright. A single SHORT value fits inside its entry.
+pub fn tiff(data: *u8, size: i64) -> i64 {
+    if size < 14 { return 0 }
+    let little = data[0] == 'I' && data[1] == 'I'
+    if !little && (data[0] != 'M' || data[1] != 'M') { return 0 }
+    if short(data + 2, little) != 42 { return 0 }
+    let at = long(data + 4, little)
+    if at < 8 || at > size - 6 { return 0 }
+    let count = short(data + at, little)
+    // Reserve the two-byte count and the next-directory pointer.
+    if count > (size - at - 6) / 12 { return 0 }
+    for i in 0..count {
+        let entry = data + at + 2 + 12 * i
+        if short(entry, little) != 0x0112 { continue }
+        if short(entry + 2, little) != 3 || long(entry + 4, little) != 1 { return 0 }
+        let value = short(entry + 8, little)
+        if value >= 1 && value <= 8 { return value }
+        return 0
+    }
+    0
+}
+
+fn swap(p: *u32, i: i64, j: i64) {
+    let temp = p[i]
+    p[i] = p[j]
+    p[j] = temp
+}
+
+// For a rectangular transpose one source row can wrap through many
+// destination columns. Walk each permutation cycle once, using one bit
+// per pixel instead of allocating a second RGBA raster.
+fn transpose(p: *u32, w: i64, h: i64, tag: i64) {
+    if w < 1 || h < 1 { return }
+    let a = mem.arena()
+    defer mem.release(a)
+    let seen = mem.alloc(a, (w * h + 7) / 8)
+    let reverse_x = tag == 7 || tag == 8
+    let reverse_y = tag == 6 || tag == 7
+    for i in 0..w * h {
+        if (seen[i >> 3] as i64 & (1 << (i & 7))) != 0 { continue }
+        var at = i
+        var pixel = p[at]
+        while true {
+            seen[at >> 3] = (seen[at >> 3] as i64 | (1 << (at & 7))) as u8
+            let x = at % w
+            let y = at / w
+            let row = if reverse_x { w - 1 - x } else { x }
+            let col = if reverse_y { h - 1 - y } else { y }
+            at = row * h + col
+            let next = p[at]
+            p[at] = pixel
+            if at == i { break }
+            pixel = next
+        }
+    }
+}
+
+// Decoders own aligned, packed RGBA storage. Move all four bytes together
+// without interpreting their byte order or premultiplying the alpha.
+pub fn apply(b: *Bitmap, tag: i64) {
+    if tag < 2 || tag > 8 { return }
+    let w = b.width
+    let h = b.height
+    let p = b.pixels as *u32
+    if tag == 2 {
+        for y in 0..h {
+            for x in 0..w / 2 { swap(p, y * w + x, y * w + w - 1 - x) }
+        }
+    } else if tag == 3 {
+        for i in 0..w * h / 2 { swap(p, i, w * h - 1 - i) }
+    } else if tag == 4 {
+        for y in 0..h / 2 {
+            for x in 0..w { swap(p, y * w + x, (h - 1 - y) * w + x) }
+        }
+    } else {
+        transpose(p, w, h, tag)
+        b.width = h
+        b.height = w
+    }
+}

@@ -2,7 +2,7 @@
 
 [사용 설명서](https://jihoop-lang.github.io/image/ko/) · [English](README.md) · [공개 API](mod.jhp) · [예제](examples/info.jhp) · [테스트 계획](tests/main.jhp)
 
-Jihoop으로 이미지 파일을 RGBA8 픽셀로 읽습니다. 의존 패키지는 Jihoop으로 만든
+Jihoop으로 이미지 파일을 RGBA8 픽셀로 읽고 PNG로 저장합니다. 의존 패키지는 Jihoop으로 만든
 [compress](https://github.com/jihoop-lang/compress) 하나입니다.
 창이나 GPU, 시스템 이미지 코덱 없이 동작합니다.
 
@@ -48,6 +48,28 @@ fn main(argc: i64, argv: **u8) -> i64 {
 예를 들어 640 × 480 이미지를 읽으려면 307,200픽셀 이상을 허용해야 합니다.
 한도가 작으면 `null`을 반환합니다. 입력 크기와 가로·세로 제한도 그대로 적용됩니다.
 
+## 사진 방향 맞추기
+
+사진을 화면에 표시할 때는 `image.load_oriented(path, max_pixels)`나
+`image.decode_oriented(data, bytes, max_pixels)`를 사용하세요.
+JPEG, PNG, 무손실 WebP의 EXIF 방향을 적용한 비트맵을 반환합니다.
+예를 들어 19 × 17 사진을
+시계 방향으로 90도 돌리라는 정보가 있으면 17 × 19로 읽습니다.
+두 방향 모두 323픽셀이면 충분합니다. 저장된 픽셀 순서가 필요하면 기존의
+`load`나 `decode`를 사용하세요.
+
+GIF도 재생하는 뷰어라면 `image.open_oriented(path, max_pixels)`나
+`image.open_bytes_oriented(data, bytes, max_pixels)`를 사용하세요.
+크기는 `s.current`에서 읽고, 다 쓰면 `image.close(s)`를 호출합니다.
+GIF의 재생 간격과 프레임 순서는 그대로 유지됩니다.
+
+직접 찍은 사진으로 방향을 적용하기 전후의 크기를 비교해 보세요.
+
+```sh
+jihoop run examples/info.jhp -- photo.jpg
+jihoop run examples/info.jhp -- --oriented photo.jpg
+```
+
 ## GIF 재생
 
 `image.load`와 `image.decode`는 첫 프레임을 반환합니다. 재생하려면
@@ -74,6 +96,23 @@ GIF 프레임 처리 방식과 Netscape 반복 횟수, 무한 반복을 지원�
 원본과 프레임 정보, 작업 버퍼의 크기를 반환합니다. 정지 이미지에서는 0입니다.
 할당기의 부가 비용과 호출자가 올린 텍스처는 따로 계산하세요.
 
+## PNG로 저장하기
+
+`image.encode_png(arena, bitmap)`으로 한 프레임을 인코딩할 수 있습니다.
+결과 바이트는 전달한 아레나에 속하며 원본 비트맵은 그대로 유지됩니다.
+완전히 투명한 픽셀의 색을 포함해 RGBA 바이트를 모두 보존합니다.
+전체 예제와 오류 처리 방법은 [프레임 저장하기](docs/ko/bitmap.md#프레임-저장하기)를 참고하세요.
+
+이 저장소에서 예제 WebP를 새 파일로 변환해 보세요.
+
+```sh
+jihoop build convert
+out/to-png tests/data/rgba.webp out/converted.png
+```
+
+[변환기](examples/to_png.jhp)는 GIF의 첫 프레임을 사용하며 기존 파일을
+덮어쓰지 않습니다.
+
 ## 지원 형식
 
 | 입력 | 읽을 수 있는 범위 |
@@ -85,9 +124,10 @@ GIF 프레임 처리 방식과 Netscape 반복 횟수, 무한 반복을 지원�
 | GIF | 애니메이션, 지역·전역 팔레트, 투명도, 인터레이스 |
 | WebP | 정지 무손실 VP8L, 접두 코드 그룹 최대 4096개 |
 
-입력은 최대 64 MiB이며 가로와 세로는 각각 8192픽셀까지 허용합니다. 저장된
-방향으로 한 장을 읽습니다. EXIF 회전, ICC 프로파일, 감마 보정은 적용하지
-않습니다. JPEG는 반올림과 색차 보간 방식에 따라 픽셀 값이 조금씩 달라질 수
+입력은 최대 64 MiB이며 가로와 세로는 각각 8192픽셀까지 허용합니다.
+기본 함수는 저장된 방향을 유지합니다. 방향을 맞추는 함수는 EXIF의
+반전과 회전을 적용합니다. ICC 프로파일과 감마 보정은 지원하지 않습니다.
+JPEG는 반올림과 색차 보간 방식에 따라 픽셀 값이 조금씩 달라질 수
 있습니다. 손실 WebP와 애니메이션 WebP, AVIF는 지원하지 않습니다.
 
 ## 변경 사항 확인
@@ -114,7 +154,7 @@ jihoop run examples/pixel.jhp -- tests/data/rgba.png
 읽어 보세요. 오른쪽 위 픽셀은 파란색(`RGBA 0 0 255 255`)입니다.
 `jihoop test bmp`로 [두 가지 압축 형식](docs/ko/formats.md#압축된-bmp)을 확인하세요.
 
-`jihoop test examples/info examples/pixel`로 두 프로그램을 확인하세요.
+`jihoop test examples/info examples/pixel encode/convert`로 예제를 확인하세요.
 `jihoop test targets/cross`로 다섯 대상의 실행 파일
 형식을 확인할 수 있습니다.
 
