@@ -2,10 +2,10 @@ import std.package *
 
 pub fn project() = Package {
     name: "image",
-    version: "0.3.0",
+    version: "0.4.0",
     entry: "mod.jhp",
 }
 
 pub fn dependencies() = [
-    git("compress", "https://github.com/jihoop-lang/compress.git", rev("34a294a027458eeb2aaab16fde5c87b7211af7ef")),
+    git("compress", "https://github.com/jihoop-lang/compress.git", rev("ec50e31976e82a3496e6beae97fe9f7f038c6802")),
 ]

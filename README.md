@@ -1,4 +1,4 @@
-# image 0.3.0
+# image 0.4.0
 
 [Manual](https://jihoop-lang.github.io/image/) · [Korean](README.ko.md) · [Public API](mod.jhp) · [Example](examples/info.jhp) · [Test plan](tests/main.jhp)
 

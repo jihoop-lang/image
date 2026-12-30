@@ -1,4 +1,4 @@
-# image 0.3.0
+# image 0.4.0
 
 [사용 설명서](https://jihoop-lang.github.io/image/ko/) · [English](README.md) · [공개 API](mod.jhp) · [예제](examples/info.jhp) · [테스트 계획](tests/main.jhp)
 
