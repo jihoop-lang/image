@@ -8,7 +8,7 @@ Jihoop으로 이미지 파일을 RGBA8 픽셀로 읽고 PNG로 저장합니다. 
 
 ## 프로젝트에 추가하기
 
-Git과 [Jihoop 0.26.0](https://jihoop-lang.github.io/jihoop/#install) 이상을 준비하세요.
+Git과 [Jihoop 0.30.0](https://jihoop-lang.github.io/jihoop/#install) 이상을 준비하세요.
 `project.jhp`이 있는 디렉터리에서 다음 명령을 실행하세요.
 
 ```sh
@@ -115,7 +115,9 @@ out/to-png tests/data/rgba.webp out/converted.png
 
 ## 검사된 Jihoop 코드로 QOI 디코딩하기
 
-Jihoop 0.30.0 이상에서 [qoi.jihoop](qoi.jihoop)은 QOI의 여섯 가지 명령을
+[네이티브 디코더](src/qoi.jhp)는 [qoi.jihoop](qoi.jihoop)에서 `pixelOffset`과
+`runLength`를 가져옵니다. 두 디코더가 같은 코드로 캐시 위치와 반복 횟수를
+계산합니다. 검사된 모듈은 QOI의 여섯 가지 명령을
 모두 디코딩합니다. `decodeQoi(&mut input, maxPixels)`는 `State`와 `Alloc`
 효과만 사용하며 `Option(Bitmap)`을 반환합니다. 성공하면 `width`, `height`,
 `pixels`로 크기와 픽셀을 읽습니다. `pixels`는 널 바이트도 보존하는 독립된

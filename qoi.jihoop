@@ -13,16 +13,19 @@ def channel(p : u32, shift : u32, delta : u8) : u32 =
 def change(p : u32, r g b : u8) : u32 =
     channel(p, 24, r) | channel(p, 16, g) | channel(p, 8, b) | (p & 255)
 
-def cacheByte(hash : u32) : u64 = ((hash & 63) as u64) * 4
+pub def cacheByte(hash : u32) : u64 = ((hash & 63) as u64) * 4
+
+pub def pixelOffset(r g b a : u8) : u64 =
+    cacheByte((r as u32) * 3 + (g as u32) * 5 + (b as u32) * 7 + (a as u32) * 11)
 
 def slot(p : u32) : u64 =
-    cacheByte((p >> 24) * 3 + (p >> 16) * 5 + (p >> 8) * 7 + p * 11)
+    pixelOffset((p >> 24) as u8, (p >> 16) as u8, (p >> 8) as u8, p as u8)
 
 def extra(tag : u8) : u64 =
     if tag == 255 then 4u64 else if tag == 254 then 3u64 else
     if tag >= 128 && tag < 192 then 1u64 else 0u64
 
-def runLength(tag : u8) : u64 =
+pub def runLength(tag : u8) : u64 =
     if tag >= 192 && tag < 254 then ((tag & 63) as u64) + 1 else 1u64
 
 def nextColor(stream : &mut Bytes, cache : &mut Bytes, i : u64, tag : u8, p : u32) : u32 ! State {

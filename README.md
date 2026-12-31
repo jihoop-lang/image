@@ -8,7 +8,7 @@ Jihoop. The library works without a window, GPU or system image codecs.
 
 ## Add to a project
 
-Use Git and [Jihoop 0.26.0](https://jihoop-lang.github.io/jihoop/#install) or later.
+Use Git and [Jihoop 0.30.0](https://jihoop-lang.github.io/jihoop/#install) or later.
 Run these commands in the directory containing `project.jhp`.
 
 ```sh
@@ -116,7 +116,9 @@ refuses to overwrite existing files.
 
 ## Decode QOI in checked Jihoop
 
-With Jihoop 0.30.0 or later, [qoi.jihoop](qoi.jihoop) decodes all six QOI
+[The native decoder](src/qoi.jhp) imports `pixelOffset` and `runLength`
+from [qoi.jihoop](qoi.jihoop). Both decoders use the same checked rules
+for cache placement and repeat counts. The checked module decodes all six QOI
 opcodes. `decodeQoi(&mut input, maxPixels)` returns `Option(Bitmap)` and
 requires only `State` and `Alloc`. A successful result has `width`, `height`
 and an independent `pixels` string containing straight RGBA8, including

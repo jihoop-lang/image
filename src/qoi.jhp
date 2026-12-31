@@ -1,5 +1,6 @@
 import std.bytes { copy_bytes, equal_bytes }
 import "bitmap.jhp" { Bitmap, dimensions, allocate, be32 }
+import "../qoi.jihoop" { pixelOffset, runLength }
 
 pub fn qoi(b: *Bitmap, data: *u8, size: i64, limit: i64) -> bool {
     let end = size-8
@@ -35,10 +36,11 @@ pub fn qoi(b: *Bitmap, data: *u8, size: i64, limit: i64) -> bool {
             rgba[0] = (rgba[0] as i64 + green + (diff>>4)-8) as u8
             rgba[1] = (rgba[1] as i64 + green) as u8
             rgba[2] = (rgba[2] as i64 + green + (diff&15)-8) as u8
-        } else { run = (tag&63)+1 }
+        } else { run = runLength(tag as u8) as i64 }
         if run > w*h-pos { return false }
-        let slot = (rgba[0] as i64*3 + rgba[1] as i64*5 + rgba[2] as i64*7 + rgba[3] as i64*11) & 63
-        copy_bytes(&table[4*slot], &rgba[0], 4)
+        let offset = pixelOffset(rgba[0], rgba[1], rgba[2], rgba[3]) as i64
+        if offset < 0 || offset > table.len - 4 { return false }
+        copy_bytes(&table[offset], &rgba[0], 4)
         while run > 0 {
             copy_bytes(b.pixels + pos*4, &rgba[0], 4)
             pos += 1
