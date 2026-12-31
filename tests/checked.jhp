@@ -1,0 +1,80 @@
+import "../mod.jhp" as image
+import std.build { Context, program }
+import std.task { read, replace_file }
+import std.testing { fail, expect, expect_command, exact, expect_image }
+import std.text { repeat }
+import std.slice { clone }
+
+const DECODE_ERROR: str = "Cannot decode QOI within the pixel limit.\n"
+
+fn example(ctx: *Context) -> str {
+    program(ctx, "examples/qoi.jihoop", format(ctx.mem, f"{ctx.tmp}/qoi"))
+}
+
+fn compare(ctx: *Context, command: str, src: str) {
+    let input = clone(u8, ctx.mem, src)
+    let reference = image.decode(input.data, input.len)
+    expect(reference != null)
+    defer image.free(reference)
+    let n = reference.width * reference.height
+    let p = reference.pixels
+    if p == null || n < 1 || n > image.MAX_PIXELS { fail("invalid reference bitmap") }
+    let rgba = str(slice_from(p, n * 4))
+    let file = format(ctx.mem, f"{ctx.tmp}/image with spaces.qoi")
+    replace_file(ctx, file, src)
+    expect_command(ctx, [command, file, format(ctx.mem, n)], 0, exact(rgba), exact(""))
+    expect_command(ctx, [command, file, format(ctx.mem, n - 1)], 2, exact(""), exact(DECODE_ERROR))
+}
+
+// Match every decoded channel, including transparent colors, across all six opcodes.
+pub fn test_qoi(ctx: *Context) {
+    let command = example(ctx)
+    compare(ctx, command, read(ctx, "tests/data/rgba.qoi"))
+    compare(ctx, command, "qoif\0\0\0\x04\0\0\0\x01\x03\0\xc1\xa1\x88\x35\0\0\0\0\0\0\0\x01")
+    compare(ctx, command, "qoif\0\0\0\x03\0\0\0\x01\x04\0\xff\x11\x22\x33\x44\xfe\xff\0\x80\x40\0\0\0\0\0\0\0\x01")
+    compare(ctx, command, "qoif\0\0\0\x3e\0\0\0\x01\x04\0\xfd\0\0\0\0\0\0\0\x01")
+    expect_command(ctx, [command], 1, exact(""), exact("usage: qoi FILE [MAX_PIXELS]\n"))
+}
+
+fn reject(ctx: *Context, command: str, src: str) {
+    let file = format(ctx.mem, f"{ctx.tmp}/bad.qoi")
+    replace_file(ctx, file, src)
+    expect_command(ctx, [command, file], 2, exact(""), exact(DECODE_ERROR))
+}
+
+// Reject every truncated prefix and malformed headers before producing any output.
+pub fn test_truncated(ctx: *Context) {
+    let command = example(ctx)
+    let src = read(ctx, "tests/data/rgba.qoi")
+    for end in 0..src.len { reject(ctx, command, str(src[..end])) }
+    reject(ctx, command, "bad!\0\0\0\x01\0\0\0\x01\x03\0\xc0\0\0\0\0\0\0\0\x01")
+    reject(ctx, command, "qoif\0\0\0\x01\0\0\0\x01\x02\0\xc0\0\0\0\0\0\0\0\x01")
+    reject(ctx, command, "qoif\0\0\0\x01\0\0\0\x01\x03\x02\xc0\0\0\0\0\0\0\0\x01")
+    reject(ctx, command, "qoif\0\0\0\x01\0\0\0\x01\x03\0\xc0\0\0\0\0\0\0\0\x02")
+    let wide: str = "qoif\0\0\x20\x01\0\0\0\x01\x04\0"
+    let runs = repeat(ctx.mem, "\xfd", 132)
+    let tail: str = "\xc8\0\0\0\0\0\0\0\x01"
+    reject(ctx, command, format(ctx.mem, f"{wide}{runs}{tail}"))
+}
+
+// A valid marker cannot supply missing RGB, RGBA or LUMA data or hide a bad run.
+pub fn test_payload(ctx: *Context) {
+    let command = example(ctx)
+    let header: str = "qoif\0\0\0\x01\0\0\0\x01\x04\0"
+    let tail: str = "\0\0\0\0\0\0\0\x01"
+    for payload in ["\xfe\x11\x22", "\xff\x11\x22\x33", "\x80", "\xc1", "\xc0\xc0"] {
+        let body = str(payload)
+        reject(ctx, command, format(ctx.mem, f"{header}{body}{tail}"))
+    }
+    reject(ctx, command, "qoif\0\0\0\x02\0\0\0\x01\x04\0\xc0\0\0\0\0\0\0\0\x01")
+}
+
+// Build the checked decoder for all six hosted targets.
+pub fn test_targets(ctx: *Context) {
+    var cross = *ctx
+    for target in ["x86_64-linux", "aarch64-linux", "aarch64-macos", "x86_64-windows", "wasm32-wasi", "jihoox"] {
+        cross.target = str(target)
+        let stem = format(ctx.mem, f"{ctx.tmp}/checked-{target}")
+        expect_image(program(&cross, "examples/qoi.jihoop", stem), cross.target)
+    }
+}

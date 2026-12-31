@@ -1,0 +1,28 @@
+import "../qoi.jihoop" { Bitmap, bitmap, width, pixels, decodeQoi }
+
+def budget(args : List(String)) : u64 =
+    match args {
+        nil => 0u64
+        cons(_, rest) => valueOr(parseUInt(valueOr(headList(rest), "307200")), 0u64)
+    }
+
+// Write counted bytes to stdout. Invalid data never publishes partial output.
+def main() : Unit ! {Files, Alloc, State, IO} {
+    let args = getArgs()
+    if lengthList(args) == 1 || lengthList(args) == 2 {
+        let source = readFile(valueOr(headList(args), ""))
+        with input = bytes(valueOr(source, "")) {
+            let result = decodeQoi(&mut input, budget(args))
+            let image = valueOr(result, bitmap(0u64, 0u64, ""))
+            if width(image) == 0 {
+                eprintln("Cannot decode QOI within the pixel limit.")
+                exit(2u8)
+            } else {
+                print(pixels(image))
+            }
+        } else { exit(2u8) }
+    } else {
+        eprintln("usage: qoi FILE [MAX_PIXELS]")
+        exit(1u8)
+    }
+}

@@ -114,6 +114,37 @@ out/to-png tests/data/rgba.webp out/converted.png
 The [converter](examples/to_png.jhp) uses the first frame of a GIF. It
 refuses to overwrite existing files.
 
+## Decode QOI in checked Jihoop
+
+With Jihoop 0.30.0 or later, [qoi.jihoop](qoi.jihoop) decodes all six QOI
+opcodes. `decodeQoi(&mut input, maxPixels)` returns `Option(Bitmap)` and
+requires only `State` and `Alloc`. A successful result has `width`, `height`
+and an independent `pixels` string containing straight RGBA8, including
+embedded zero bytes. The decoder borrows the payload as a checked window
+and checks the dimensions and pixel budget before allocating the raster.
+
+The [command](examples/qoi.jihoop) writes raw RGBA8 to standard output.
+Redirect it to a new file. The fixture below produces 16 bytes. A limit of
+three rejects it with exit code 2 and no pixel output.
+
+```sh
+jihoop build checked_qoi --offline -O3
+out/checked-qoi tests/data/rgba.qoi 4 > out/sample.rgba
+jihoop test --offline -O3 checked
+```
+
+The command defaults to 307,200 pixels. Its checked file reader accepts
+up to 16 MiB. The in-memory decoder keeps the library's 64 MiB input
+limit and 8192-pixel axis limit. Two checked paths establish that color
+deltas preserve alpha and an opcode emits at most 62 pixels. To check the
+two statements independently, run these commands after the build.
+
+```sh
+jihoop check --offline --cubical-proof out/qoi.jcube qoi.jihoop
+jihoop check --offline --cubical-goals out/qoi.jgoals qoi.jihoop
+jproof out/qoi.jcube out/qoi.jgoals
+```
+
 ## Formats
 
 | Input | Supported decoding |
