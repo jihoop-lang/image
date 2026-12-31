@@ -13,8 +13,10 @@ def channel(p : u32, shift : u32, delta : u8) : u32 =
 def change(p : u32, r g b : u8) : u32 =
     channel(p, 24, r) | channel(p, 16, g) | channel(p, 8, b) | (p & 255)
 
+def cacheByte(hash : u32) : u64 = ((hash & 63) as u64) * 4
+
 def slot(p : u32) : u64 =
-    ((((p >> 24) * 3 + (p >> 16) * 5 + (p >> 8) * 7 + p * 11) & 63) as u64) * 4
+    cacheByte((p >> 24) * 3 + (p >> 16) * 5 + (p >> 8) * 7 + p * 11)
 
 def extra(tag : u8) : u64 =
     if tag == 255 then 4u64 else if tag == 254 then 3u64 else
@@ -34,7 +36,7 @@ def nextColor(stream : &mut Bytes, cache : &mut Bytes, i : u64, tag : u8, p : u3
         next = (valueOr(rgb, 0u32) << 8) | (p & 255)
     }
     if tag < 64 {
-        let cached = getU32BE(cache, (tag as u64) * 4)
+        let cached = getU32BE(cache, cacheByte(tag as u32))
         next = valueOr(cached, 0u32)
     }
     if tag >= 64 && tag < 128 {
@@ -84,8 +86,9 @@ def render(stream : &mut Bytes, cache : &mut Bytes, output : &mut Bytes, count :
 }
 
 def unpack(stream : &mut Bytes, w h : u64) : Option(Bitmap) ! {State, Alloc} {
-    with cache = alloc(256) {
-        with output = alloc(w * h * 4) {
+    // The checked dimensions cap this allocation at 256 + 8192 * 8192 * 4.
+    with storage = alloc(256 + w * h * 4) {
+        with cache, output = splitAt(storage, 256) {
             let ok = render(&mut stream, &mut cache, &mut output, w * h)
             if ok {
                 let rgba = copyBytes(output)
@@ -127,3 +130,6 @@ pub def keepsAlpha(p : u32, r g b : u8) : (change(p, r, g, b) & 255) ≡ (p & 25
 
 // The allocation check uses this bound on the expansion of each opcode.
 pub def boundedRun(tag : u8) : (runLength(tag) >= 1 && runLength(tag) <= 62) ≡ true by bv_decide
+
+// Both lookup tags and pixel hashes map to full, aligned cache entries.
+pub def cacheOffset(hash : u32) : (cacheByte(hash) <= 252 && (cacheByte(hash) & 3) == 0) ≡ true by bv_decide

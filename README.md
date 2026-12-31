@@ -120,8 +120,10 @@ With Jihoop 0.30.0 or later, [qoi.jihoop](qoi.jihoop) decodes all six QOI
 opcodes. `decodeQoi(&mut input, maxPixels)` returns `Option(Bitmap)` and
 requires only `State` and `Alloc`. A successful result has `width`, `height`
 and an independent `pixels` string containing straight RGBA8, including
-embedded zero bytes. The decoder borrows the payload as a checked window
-and checks the dimensions and pixel budget before allocating the raster.
+embedded zero bytes. The decoder borrows the payload as a checked window.
+After validating dimensions and pixel budget, it makes one allocation.
+`splitAt` lends the first 256 bytes to the color cache and the rest to
+the raster. A cache write cannot cross into the output.
 
 The [command](examples/qoi.jihoop) writes raw RGBA8 to standard output.
 Redirect it to a new file. The fixture below produces 16 bytes. A limit of
@@ -135,9 +137,10 @@ jihoop test --offline -O3 checked
 
 The command defaults to 307,200 pixels. Its checked file reader accepts
 up to 16 MiB. The in-memory decoder keeps the library's 64 MiB input
-limit and 8192-pixel axis limit. Two checked paths establish that color
-deltas preserve alpha and an opcode emits at most 62 pixels. To check the
-two statements independently, run these commands after the build.
+limit and 8192-pixel axis limit. Three checked paths establish that color
+deltas preserve alpha, an opcode emits at most 62 pixels, and every
+cache offset is a multiple of four between 0 and 252. To check the
+statements independently, run these commands after the build.
 
 ```sh
 jihoop check --offline --cubical-proof out/qoi.jcube qoi.jihoop
