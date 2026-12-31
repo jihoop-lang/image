@@ -7,5 +7,5 @@ pub fn project() = Package {
 }
 
 pub fn dependencies() = [
-    git("compress", "https://github.com/jihoop-lang/compress.git", rev("201bcb8384740f99144082cf05179fa901d32b4e")),
+    git("compress", "https://github.com/jihoop-lang/compress.git", rev("b122a3692e4314ace9be81faef8527aef8101c72")),
 ]
