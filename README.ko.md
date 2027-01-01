@@ -8,7 +8,7 @@ Jihoop으로 이미지 파일을 RGBA8 픽셀로 읽고 PNG로 저장합니다. 
 
 ## 프로젝트에 추가하기
 
-Git과 [Jihoop 0.30.0](https://jihoop-lang.github.io/jihoop/#install) 이상을 준비하세요.
+Git과 [Jihoop 0.26.0](https://jihoop-lang.github.io/jihoop/#install) 이상을 준비하세요.
 `project.jhp`이 있는 디렉터리에서 다음 명령을 실행하세요.
 
 ```sh
@@ -112,41 +112,6 @@ out/to-png tests/data/rgba.webp out/converted.png
 
 [변환기](examples/to_png.jhp)는 GIF의 첫 프레임을 사용하며 기존 파일을
 덮어쓰지 않습니다.
-
-## 검사된 Jihoop 코드로 QOI 디코딩하기
-
-[네이티브 디코더](src/qoi.jhp)는 [qoi.jihoop](qoi.jihoop)에서 `pixelOffset`과
-`runLength`를 가져옵니다. 두 디코더가 같은 코드로 캐시 위치와 반복 횟수를
-계산합니다. 검사된 모듈은 QOI의 여섯 가지 명령을
-모두 디코딩합니다. `decodeQoi(&mut input, maxPixels)`는 `State`와 `Alloc`
-효과만 사용하며 `Option(Bitmap)`을 반환합니다. 성공하면 `width`, `height`,
-`pixels`로 크기와 픽셀을 읽습니다. `pixels`는 널 바이트도 보존하는 독립된
-RGBA8 문자열입니다. 디코더는 압축 데이터 구간을 복사 없이 빌리고 크기와
-픽셀 한도를 검사한 뒤 버퍼 하나를 할당합니다. `splitAt`으로 처음 256바이트를
-색상 캐시에, 나머지를 픽셀 출력에 빌려줍니다. 캐시에 값을 쓸 때 출력 영역을
-침범할 수 없습니다.
-
-[명령](examples/qoi.jihoop)은 RGBA8 원본 바이트를 표준 출력에 씁니다.
-새 파일로 출력을 보내세요. 아래 예제는 16바이트를 생성합니다. 한도를
-3으로 낮추면 픽셀을 출력하지 않고 종료 코드 2를 반환합니다.
-
-```sh
-jihoop build checked_qoi --offline -O3
-out/checked-qoi tests/data/rgba.qoi 4 > out/sample.rgba
-jihoop test --offline -O3 checked
-```
-
-명령의 기본 한도는 307,200픽셀입니다. 파일 읽기 한도는 16MiB이며 메모리
-디코더는 기존처럼 입력 64MiB, 가로·세로 각각 8192픽셀까지 허용합니다.
-색상 차분을 적용해도 알파 값이 유지되고 각 명령은 최대 62픽셀을 출력하며
-캐시 오프셋은 항상 0부터 252 사이의 4의 배수라는 세 명제를 빌드 후
-별도로 검증할 수 있습니다.
-
-```sh
-jihoop check --offline --cubical-proof out/qoi.jcube qoi.jihoop
-jihoop check --offline --cubical-goals out/qoi.jgoals qoi.jihoop
-jproof out/qoi.jcube out/qoi.jgoals
-```
 
 ## 지원 형식
 

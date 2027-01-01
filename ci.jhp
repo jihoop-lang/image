@@ -4,5 +4,5 @@ import std.ci { Context, test, jihoop }
 pub fn ci(ctx: *Context) {
     jihoop(ctx, ["check", "--lib", "--offline"])
     for opt in ["-O0", "-O3"] { test(ctx, str(opt)) }
-    jihoop(ctx, ["test", "--offline", "-O3", "targets/cross", "checked"])
+    jihoop(ctx, ["test", "--offline", "targets/cross"])
 }

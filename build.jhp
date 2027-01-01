@@ -14,8 +14,3 @@ pub fn pixel(ctx: *Context) {
 pub fn convert(ctx: *Context) {
     program(ctx, "examples/to_png.jhp", "out/to-png");
 }
-
-// Decode QOI to counted RGBA8 bytes with the checked source language.
-pub fn checked_qoi(ctx: *Context) {
-    program(ctx, "examples/qoi.jihoop", "out/checked-qoi");
-}

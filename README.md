@@ -8,7 +8,7 @@ Jihoop. The library works without a window, GPU or system image codecs.
 
 ## Add to a project
 
-Use Git and [Jihoop 0.30.0](https://jihoop-lang.github.io/jihoop/#install) or later.
+Use Git and [Jihoop 0.26.0](https://jihoop-lang.github.io/jihoop/#install) or later.
 Run these commands in the directory containing `project.jhp`.
 
 ```sh
@@ -113,42 +113,6 @@ out/to-png tests/data/rgba.webp out/converted.png
 
 The [converter](examples/to_png.jhp) uses the first frame of a GIF. It
 refuses to overwrite existing files.
-
-## Decode QOI in checked Jihoop
-
-[The native decoder](src/qoi.jhp) imports `pixelOffset` and `runLength`
-from [qoi.jihoop](qoi.jihoop). Both decoders use the same checked rules
-for cache placement and repeat counts. The checked module decodes all six QOI
-opcodes. `decodeQoi(&mut input, maxPixels)` returns `Option(Bitmap)` and
-requires only `State` and `Alloc`. A successful result has `width`, `height`
-and an independent `pixels` string containing straight RGBA8, including
-embedded zero bytes. The decoder borrows the payload as a checked window.
-After validating dimensions and pixel budget, it makes one allocation.
-`splitAt` lends the first 256 bytes to the color cache and the rest to
-the raster. A cache write cannot cross into the output.
-
-The [command](examples/qoi.jihoop) writes raw RGBA8 to standard output.
-Redirect it to a new file. The fixture below produces 16 bytes. A limit of
-three rejects it with exit code 2 and no pixel output.
-
-```sh
-jihoop build checked_qoi --offline -O3
-out/checked-qoi tests/data/rgba.qoi 4 > out/sample.rgba
-jihoop test --offline -O3 checked
-```
-
-The command defaults to 307,200 pixels. Its checked file reader accepts
-up to 16 MiB. The in-memory decoder keeps the library's 64 MiB input
-limit and 8192-pixel axis limit. Three checked paths establish that color
-deltas preserve alpha, an opcode emits at most 62 pixels, and every
-cache offset is a multiple of four between 0 and 252. To check the
-statements independently, run these commands after the build.
-
-```sh
-jihoop check --offline --cubical-proof out/qoi.jcube qoi.jihoop
-jihoop check --offline --cubical-goals out/qoi.jgoals qoi.jihoop
-jproof out/qoi.jcube out/qoi.jgoals
-```
 
 ## Formats
 
