@@ -8,7 +8,7 @@ Jihoop으로 이미지 파일을 RGBA8 픽셀로 읽고 PNG로 저장합니다. 
 
 ## 프로젝트에 추가하기
 
-Git과 [Jihoop 0.26.0](https://jihoop-lang.github.io/jihoop/#install) 이상을 준비하세요.
+Git과 [Jihoop main](https://github.com/jihoop-lang/jihoop/tree/main)을 준비하세요.
 `project.jhp`이 있는 디렉터리에서 다음 명령을 실행하세요.
 
 ```sh
@@ -17,7 +17,7 @@ jihoop add image
 ```
 
 짧은 이름은 `jihoop add image git https://github.com/jihoop-lang/image.git branch main`과
-같이 `main` 브랜치를 선택합니다. `project.jhp`와 `jihoop.lock`을 함께 커밋하세요.
+같이 `main` 브랜치를 선택합니다. `project.jhp`를 커밋하세요. `jihoop fetch`로 `main`을 갱신할 수 있습니다.
 
 ## 이미지 읽기
 

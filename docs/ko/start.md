@@ -1,8 +1,7 @@
 # PNG 크기와 픽셀 확인하기
 
 프로젝트에 라이브러리를 추가하려면 [jihoop add image](bitmap.md)를 사용하세요.
-예제를 실행하려면 image 저장소와 Git, [Jihoop 0.26.0](https://jihoop-lang.github.io/jihoop/#install)
-이상을 준비하세요. 첫 명령은 잠금 파일에 지정된 compress를 받습니다.
+예제를 실행하려면 image 저장소와 Git, [Jihoop main](https://github.com/jihoop-lang/jihoop/tree/main)을 준비하세요. 첫 명령은 compress의 `main` 브랜치를 받습니다.
 
 ## 결과 확인
 

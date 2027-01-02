@@ -8,7 +8,7 @@ Jihoop. The library works without a window, GPU or system image codecs.
 
 ## Add to a project
 
-Use Git and [Jihoop 0.26.0](https://jihoop-lang.github.io/jihoop/#install) or later.
+Use Git and [Jihoop main](https://github.com/jihoop-lang/jihoop/tree/main).
 Run these commands in the directory containing `project.jhp`.
 
 ```sh
@@ -18,7 +18,7 @@ jihoop add image
 
 The short name selects `main`, just like
 `jihoop add image git https://github.com/jihoop-lang/image.git branch main`.
-Commit `project.jhp` and `jihoop.lock` together.
+Commit `project.jhp`. Run `jihoop fetch` to refresh `main`.
 
 ## Read an image
 
